@@ -51,3 +51,9 @@ experiments/*/data/
 ##   ../aqueduct_ft_stash/backups/
 ## Git history is the real backup: the snapshots as committed are still in d014b49.
 backups/
+
+# Browser-automation scratch output (screenshots and page snapshots). Session junk: it
+# was committed once, in "ft draft", alongside a stray gitlink and is not part of the
+# paper.
+.playwright-mcp/
+
