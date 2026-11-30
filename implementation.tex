@@ -3,7 +3,8 @@
 
 We implemented \OurImplementation{} as a fork of Redis 8.6.2. Redis Cluster provides the
 slot-based partitioning, and the replicated log of each shard group is the RedisRaft
-module. The migration protocol is about 19k lines of C on top of that: 11.4k lines for the
+module~\textcolor{red}{[TBD: cite the RedisRaft module]}. The migration protocol is about
+19k lines of C on top of that: 11.4k lines for the
 donor and the recipient side of a migration, 4.7k for the chain replication of the
 recipient shard group, and 3k for the RDMA library and the allocator.
 
