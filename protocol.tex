@@ -26,11 +26,7 @@ Under the fault model of Section~\ref{sec:fault-model}, our protocol ensures tha
 Properties (i) and (ii) come from Fulva~\cite{fulva}.
 The protocol has a \emph{failure-free path}, which a migration follows when no node crashes (Section~\ref{sec:migration-phases}), and a recovery algorithm that resumes the migration after a crash (Section~\ref{sec:failure-handling}).
 
-The progress of each group $G_i$ is recorded by four entries in the donor's and the recipient's replicated logs (Table~\ref{tab:log-entries}).
-A replica knows the status of the migration by applying its log.
-Once \texttt{TRANSFER\_DURABLE($G_i$)} is committed, a majority of the recipient shard group holds the data of $G_i$.
-The recipient leader commits this entry only after a majority of the replicas report that they hold the data~(step~\mstep{5}).
-A newly elected leader that is missing the data of $G_i$ can fetch the data from the shard group it belongs to before serving $G_i$.
+
 
 \iffalse
 \begin{figure*}[t]
@@ -43,6 +39,41 @@ A newly elected leader that is missing the data of $G_i$ can fetch the data from
   \label{fig:slot_lifecycle}
 \end{figure*}
 \fi
+
+\subsection{Migration state in the replication protocol}
+\label{sec:migration-state}
+
+A migration is visible to the replication protocol in two forms.
+Its decisions are entries in the log, and the progress of a transfer is soft state that every
+replica reports to its leader.
+
+The progress of each group $G_i$ is recorded by four entries in the donor's and the recipient's replicated logs (Table~\ref{tab:log-entries}).
+A replica knows the status of the migration by applying its log.
+Once \texttt{TRANSFER\_DURABLE($G_i$)} is committed, a majority of the recipient shard group holds the data of $G_i$.
+The recipient leader commits this entry only after a majority of the replicas report that they hold the data~(step~\mstep{5}).
+A newly elected leader that is missing the data of $G_i$ can fetch the data from the shard group it belongs to before serving $G_i$.
+
+Each recipient replica $R_j$ also keeps in-memory flags for the progress of a transfer.
+A local flag $\texttt{TRANSFERRED}[R_j][G_i]$ indicates that $R_j$ holds all blocks of $G_i$.
+One-sided RDMA writes do not notify the replica they write to, so the flag is set by the
+message that follows the data, \texttt{RDMA\_DONE($G_i$)} from the donor leader at the leader
+and \texttt{CHAIN\_DONE($G_i$)} from its predecessor at a follower
+(Section~\ref{sec:chain-replication}, Fig.~\ref{fig:migration_flow}).
+A leader that fetches $G_i$ from a replica sets its flag once the fetch completes.
+Each replica also tracks whether the RDMA link to its successor in the chain has broken and
+whether the transfer to that successor has timed out.
+
+This state reaches the leader without messages of its own.
+Every reply to the leader's \texttt{AppendEntries} messages carries the flag of each $G_i$ and
+the link status, so the leader knows at any time how far the data has travelled down the chain
+and which links it has to repair (Section~\ref{sec:chain-replication}).
+Once $f$ followers have reported that they hold $G_i$, that is once a majority of the shard
+group holds it, the leader commits \texttt{TRANSFER\_DURABLE($G_i$)} and answers
+\texttt{QUERY\_STATE($G_i$)} from its own state, without waiting for the rest of the chain.
+Replication to that majority is therefore synchronous, and the remaining replicas receive the
+data asynchronously from the chain that is still running.
+A newly elected leader knows from its own flag whether it holds the data, and one round of
+\texttt{AppendEntries} tells it the flags of the others.
 
 \subsection{Migration replication protocol}
 \label{sec:migration-phases}
@@ -111,10 +142,10 @@ By the durability invariant, any newly elected leader can obtain the data from i
 
 
 During a crash everything is erased from the memory of the node, such as RDMA buffers, replication chains, and the state of transfers.
-\OurImplementation{} uses two kinds of state for recovery.
-\emph{Durable state} are the entries committed in the log (Table~\ref{tab:log-entries}).
-\emph{Soft state} tracks which replicas currently hold the data of a group, and the status of the links in the chain.
-This state is in-memory of each replica. Upon leader crash the leader is able to recover and rebuild broken chain connections from the live replicas.
+Recovery therefore rests on the two kinds of state of Section~\ref{sec:migration-state}.
+The entries committed in the log survive the crash, the soft state of a replica does not, and a
+newly elected leader rebuilds the soft state and the broken chain connections from the live
+replicas.
 
 A crash of the coordinator does not affect a migration that is already under way.
 Once \texttt{START($G_i$)} is committed in the donor's log, the migration is owned by the
@@ -127,17 +158,6 @@ The rest of this section therefore considers the crash of a donor or a recipient
 
 
 Recovery always moves forward. Since a state of a slot is on two replica groups, aborting a transaction would be far more complex. A newly elected leader resumes an in-flight group from the last committed entry and rolls forward.
-
-\paragraph{Soft state.}
-Each recipient replica $R_j$ keeps in-memory flags to track the status of the group. A local flag $\texttt{TRANSFERRED}[R_j][G_i]$ indicates that $R_j$ has all blocks of group $G_i$.
-One-sided RDMA writes do not notify the replica they write to, so the flag is set by the message that follows them.
-The leader sets this flag upon receiving \texttt{RDMA\_DONE($G_i$)} from the donor leader, and a follower sets this flag upon receiving \texttt{CHAIN\_DONE($G_i$)} from its predecessor in the chain (Section~\ref{sec:chain-replication}) (Fig.~\ref{fig:migration_flow}).
-A leader that fetches $G_i$ from a replica sets its flag once the fetch completes.
-Each replica also tracks the RDMA link status to its successor in the chain (whether that connection broke) and also if the transfer has timed out.
-Every reply to the leader's \texttt{AppendEntries} messages carries the flag of the transfer of each $G_i$ and the link status.
-The leader uses the link statuses received through the \texttt{AppendEntries} piggyback to fix the chain. Once the majority of the shard group has received $G_i$, updated the soft state, and notified the leader, the leader commits \texttt{TRANSFER\_DURABLE($G_i$)} and answers \texttt{QUERY\_STATE($G_i$)} from its own state.
-A newly elected recipient leader knows from its own flag whether it holds the data, and one round of \texttt{AppendEntries} tells it the flags of the others.
-
 
 \paragraph{Donor recovery.}
 A newly elected donor leader resumes each group that has \texttt{START($G_i$)} but no \texttt{DONE($G_i$)} (Algorithm~\ref{alg:donor-recovery}).
@@ -194,18 +214,6 @@ The tombstones are synchronised through the log as well, so every replica of the
 shard group holds the same ones, and a newly elected leader finds the tombstones of $G_i$
 already in place.
 
-\textcolor{blue}{isos auto to example na min xreiazete}
-As an example, consider a key $k$ that sits in a block of $G_i$ with the old value $v_0$,
-and a client that writes $k = v_1$ at the recipient after \texttt{TXN\_START($G_i$)}.
-If the write commits first, the index update finds $k$ and does not change the index, so $k$
-keeps $v_1$.
-If the index update runs first, it installs $v_0$, and the write then overwrites it with $v_1$.
-Let the client delete $k$ instead.
-If the delete commits first, the index update finds the tombstone and skips $k$.
-If the index update runs first, it installs $v_0$, and the delete then removes the entry and
-leaves the tombstone behind.
-Either order ends with $v_1$ in the first case and with $k$ absent in the second.
-
 The crash of a recipient leader does not affect this argument.
 The new leader runs the index update of $G_i$ again from the start, over an index that already
 holds every committed write of $G_i$ and over the tombstones the log has synchronised.
@@ -249,15 +257,6 @@ The leader writes the data to the first replica in the chain.
 The leader moves a replica that times out to the end of the chain.
 The recipient leader instructs every follower to open RDMA connections and register the landing buffers based on the order of the chain.
 For each migration transaction, we allocate separate buffers and RKeys on every replica, so that a transaction uses the buffers exclusively.
-
-\paragraph{Transfer state.}
-The leader learns the state of the transfer without extra messages.
-Every replica piggybacks it on its replies to the leader's \texttt{AppendEntries} messages, reporting which landing buffers of $G_i$ it holds and whether its transferred flag is set.
-One-sided RDMA writes do not notify the replica they write to.
-A replica therefore sets its flag only when the message that follows the data arrives, \texttt{RDMA\_DONE} from the donor or \texttt{CHAIN\_DONE} from its predecessor.
-The leader knows at any time how far the data has travelled down the chain.
-Recipient Leader learns that a majority holds $G_i$ once $f$ followers have reported it, without waiting for the rest of the chain.
-Replication to this majority is synchronous. The remaining replicas receive the data asynchronously from the ongoing chain.
 
 \begin{figure*}[t]
   \centering

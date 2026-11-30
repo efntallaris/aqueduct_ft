@@ -48,6 +48,33 @@ The control actions of a migration (when a migration group starts moving, when i
 has become durable, and when ownership changes hands) are appended to the replicated log
 and therefore follow the standard replication protocol.
 
+\input{illustrations/topology.tex}
+\begin{figure*}[t]
+  \centering
+  \begin{subfigure}[b]{0.36\textwidth}
+    \centering\topopanelfront{2}
+    \caption{migration separate from replication}
+    \label{fig:topo-layered}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.36\textwidth}
+    \centering\topopanelfront{3}
+    \caption{migration integrated with replication}
+    \label{fig:topo-chain}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.26\textwidth}
+    \centering\topoplot
+    \caption{time to reach a majority against $k$, by the model}
+    \label{fig:topo-model}
+  \end{subfigure}
+  \par\vspace{4pt}\topolegend
+  \caption{Landing migrated data in a recipient shard group of $n = 5$.
+  (a)~The recipient leader sends the data to each follower itself.
+  (b)~Each replica forwards to its successor.
+  (c)~Time for the data to reach a majority of the recipient replicas against the number of
+  chunks $k$ (model).}
+  \label{fig:topology}
+\end{figure*}
+
 \OurImplementation{} can therefore schedule migration in the manner of a transaction.
 Each migration group is handed over by committed log entries, so writes to its slots are
 served either by the donor or by the recipient.
@@ -76,6 +103,6 @@ while migration control actions are still replicated via Raft.
 
 The rest of the paper is organised as follows.
 Section~\ref{sec:motivation} shows what layering a migration over replication costs.
-Section~\ref{sec:protocol} presents the fault-tolerant migration protocol,
+Section~\ref{sec:protocol} presents the migration-aware replication protocol,
 Section~\ref{sec:implementation} describes the prototype, and
 Section~\ref{sec:evaluation} evaluates it.
