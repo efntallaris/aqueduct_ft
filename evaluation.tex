@@ -86,11 +86,12 @@ Figure~\ref{fig:healthy}b shows the throughput and the latency of YCSB under YCS
 The x axis shows the time of the run and the y axis shows the throughput in Kops/s and the latencies (average and 99.9th) in ms.
 Before the migration the throughput is 171Kops/s and the latency is 5.6ms on
 average, with a 99.9th percentile of 42.5ms.
-After the migration with six shards the throughput is 335Kops/s, a scale-out gain of
+After the migration with six shards the throughput is 335Kops/s, a scale-out factor of
 1.96$\times$, and the latency falls to 2.9ms on average with a 99.9th percentile of
 20.6ms.
-\OurImplementation{} moves 65GB in 7.09s at near line rate, with no impact on the client
-observed performance, while fault tolerance is maintained throughout the migration.
+With three replicas per shard group, \OurImplementation{} moves 65GB in 7.09s at near
+line rate, with no impact on the client observed performance, while fault tolerance is
+maintained throughout the migration.
 
 \begin{figure*}[t]
   \centering
@@ -119,6 +120,9 @@ observed performance, while fault tolerance is maintained throughout the migrati
 
 \subsection{Comparison with baselines}
 \label{sec:eval-sota}
+
+\textcolor{red}{TBD: Rocksteady den einai baseline, prepei na allaksei pos to legoume
+edo kai sto kefalaio -- fix the wording throughout this section and in the captions.}
 
 Figure~\ref{fig:baselines-both} compares \OurImplementation{}, \OurImplementation{} + FT
 and Rocksteady~\cite{rocksteady} under YCSB-A (Fig.~\ref{fig:baselines5050}) and YCSB-B
@@ -149,7 +153,7 @@ Before the migration the mean latency rises from 3.37ms to 3.64ms on YCSB-B and 
 The increase ranges from 6.9\% to 8.7\% over the four measurements.
 
 Replication does not affect the migration duration at three replicas per shard group.
-The logged migration takes 7.02--7.32s in all four runs.
+The migration window spans 7s in all four runs.
 Measured against each run's own pre-migration mean, the throughput dip inside that window
 is 1.7\% for \OurImplementation{} and 4.9\% for \OurImplementation{} + FT on YCSB-B, and
 8.7\% for \OurImplementation{} and none for \OurImplementation{} + FT on YCSB-A.
@@ -162,7 +166,7 @@ A migration group becomes durable once a majority of the recipient shard group h
 which at three replicas is a single chain hop and takes 0.51s per group, while the donor
 transfer and the index update each take a further 0.51s for the same group.
 Because the replication hop of one group overlaps the transfer of the next instead of
-following it, the four groups of a pair add 2.03s of chain replication without extending
+following it, the four groups of a pair add 2.02s of chain replication without extending
 the migration.
 Section~\ref{sec:eval-replicas} shows how a wider recipient group lengthens the migration.
 
@@ -314,54 +318,53 @@ A transfer that crashes takes 0.51s for the group to transfer to the leader.
 What it costs is the wait for the new leader.
 Detection takes 1.44s on average, which is 56\% of the overall recovery time until \texttt{DONE}.
 Everything the protocol does once the new leader is up adds an extra delay of 1.15s to repair the chain and fetch the data.
-\added{The dominant overhead of a recovery therefore comes from Raft rather than from the
-migration protocol, and it can be reduced by configuration.}
+The dominant overhead of a recovery therefore comes from Raft rather than from the
+migration protocol, and it can be reduced by configuration.
 In the migration protocol the index update takes at most 0.5s, since it has to parse the
 buffers from the start.
 
 Missing async replications in crashes S1, S3, S4, S5 and S6 are due to the shard group going down to two nodes, which is the majority.
 
-\added{Across six different crash points no migration aborts and no migration group is
+Across six different crash points no migration aborts and no migration group is
 lost. Every run completes, the protocol recovers within 3.4s of the crash, and the
 migration finishes at most 3s later than the failure-free one. Recovery is forward-only,
 so a crash delays the migration and at most repeats the group that was in flight, while
-the groups that have already completed are not transferred again.}
+the groups that have already completed are not transferred again.
 \textcolor{red}{prepei na po oti ta kleidia pou eginan migrate einai ta correct kleidia?
 auto to checker pou eixame ftiaksei me ton Antoni}
 
 \subsection{The cost of a bigger recipient shard group}
 \label{sec:eval-replicas}
 
-Figure~\ref{fig:replicas} shows the same no-fault migration with every recipient shard
-group at 3 replicas (Figure~\ref{fig:replicas}a) and at 5 replicas
+\texttt{TRANSFER\_DURABLE($G_i$)} is committed once a majority of the shard group holds
+that data.
+The bigger the shard group, the longer the chain replication takes (the time until a
+majority is reached).
+Figure~\ref{fig:replicas} shows the same no-fault migration with every shard group at 3
+replicas (Figure~\ref{fig:replicas}a) and every shard group at 5 replicas
 (Figure~\ref{fig:replicas}b).
-The scale-out moves three donor shard groups to three recipient shard groups, and each
-pair moves its slots in four groups, so each panel holds twelve rounds on one time axis.
+The scale-out moves three pairs of shard groups, \texttt{sg1} to \texttt{sg4}, \texttt{sg2}
+to \texttt{sg5} and \texttt{sg3} to \texttt{sg6}, and each pair moves its slots in four
+groups, so each panel holds twelve rounds on one time axis.
 On the y axis we see the phases of the migration and on the x axis the time of the
 migration.
 
-The donor's transfer is the same in the two runs, and so is the index update, both 0.51s
-per group in all twelve rounds of both panels.
+The donor's transfer is the same in the two runs, and so is the index update, both 0.50s to
+0.51s per group in all twelve rounds of both panels.
 What changes is the chain replication and the async chain replication.
 With three replicas the group is durable once two replicas hold it, the leader and F1, which
-is one hop and takes 0.51s per group.
+is one hop and takes 0.50s to 0.51s per group.
 With five replicas it is durable once three replicas hold it, the leader, F1 and F2, which
-is two hops and takes 1.05s per group.
-Over the four groups of a pair this is 2.03s against 4.21s, so a pair
-takes 2.78s at three replicas and 4.98s at five, measured to the end of
-the index update and leaving out the async chain replication that continues after the
-majority is reached.
-The extra cost is the time taken by the additional replica in the chain, and no
-additional data is moved.
-\added{Three replicas tolerate one failure and five tolerate two. Doubling the number of
-tolerated failures increases the time a pair takes from 2.78s to 4.98s.}
-The three pairs behave the same way, and widening the first pair does not make the two that
-follow it any more expensive, so each pair pays exactly one extra hop.
-Because the pairs run in sequence, the whole scale-out pays this cost three times.
+is two hops and takes 1.02s to 1.08s per group.
+Over the four groups of a pair this is 2.02s to 2.04s against 4.17s to 4.27s, so a pair
+takes 3.26s to 3.44s at three replicas and 5.99s to 6.15s at five.
+The extra cost is the time of the extra hop and no extra work for the group, with the
+benefit of one more tolerated failure.
+The three pairs behave the same way, and widening the first pair does not disturb the two
+that follow it, so the penalty is per hop and does not accumulate across the scale-out.
 
-\texttt{TRANSFER\_DURABLE($G_i$)} is committed once a majority of the shard group holds
-that data, so the bigger the shard group the longer the chain replication takes.
-\added{Widening the recipient shard group therefore costs one additional chain hop per
-step of the majority, and this cost is paid once per pair.}
+A wider recipient shard group costs one further chain hop for each
+additional step of the majority, and nothing else. Every pair of the scale-out pays the same
+hop, so the cost is paid per pair rather than compounding across the cluster.
 
 \FloatBarrier

@@ -56,7 +56,7 @@ duration of the migration is unchanged at three replicas.
 The migration moves 65GB in 7.09s, which is 73.3Gb/s over a 100Gbit link while the clients
 keep running.
 The state-of-the-art Rocksteady~\cite{rocksteady} loses 72\% of its throughput and spends
-82s below its pre-migration level on the read-heavy workload, against 0.9\% over the seven
+82s below its pre-migration level on the read-heavy workload, against 4.9\% over the seven
 seconds of the migration for \OurImplementation{}.
 Under six crash scenarios injected during a migration, every migration still runs to
 completion, recovering in less than 3.4s and finishing at most 3s later than a failure-free
@@ -67,7 +67,7 @@ In summary, our contributions in this paper are :
 \item We implemented a migration protocol which is integrated with a linearizable replication protocol (such as Raft).
 \item RDMA transfers between replicas within shard take place through a chain-replication variant 
 while migration control actions are still replicated via Raft.
-\item Migration actions are transactional and are recoverable under a variety of failures.
+\item Migration actions are transactional and recover from a crash-stop failure at any point in the protocol, which we demonstrate by injecting crashes at six distinct points of a migration.
 \end{itemize}
 
 The rest of the paper is organised as follows.

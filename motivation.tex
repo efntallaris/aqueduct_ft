@@ -35,8 +35,9 @@ each partition on a \emph{shard group}: $n$ replicas, one \emph{leader} and its 
 consistent by a leader-based replication protocol (Section~\ref{sec:fault-model}).
 A migration moves a set of slots from a \emph{donor} shard group to a \emph{recipient} shard
 group (Section~\ref{sec:migration-protocol}).
-We discuss below the two properties such a migration requires, failure atomicity and
-efficiency, with reference to the two designs in Fig.~\ref{fig:topology}.
+Below we examine the two properties such a migration must provide, failure atomicity and
+efficiency.
+Section~\ref{sec:eval-sota} also measures what replication costs in steady state.
 
 \paragraph{Migration should be executed as a transaction.}
 A cluster-wide rebalance consists of a set of pairwise migrations, each between one donor
@@ -96,22 +97,22 @@ At $n=5$ both take $3B/R$.
 With $k=1$ the chain has moved the work from the leader's uplink onto the followers'
 uplinks, but only one link is busy at any moment, so it is no faster.
 
-Splitting the transfer lets every link work at once.
-If the data is split into $k$ chunks of $B/k$ bytes, each replica forwards a chunk to its
-successor as soon as it has received it, and receives the next chunk while it forwards the
-previous one.
-Once the first chunk has crossed the $\nmaj - 1$ hops to the majority, all of those links carry
-different chunks at the same time, and the majority is reached at
+Splitting the transfer allows the two paths to be used at the same time.
+If the slots are divided into $k$ migration groups of $B/k$ bytes each, the recipient
+leader starts the chain replication of one group while the donor transfers the next.
+The $k$ transfers occupy the donor's link for $B/R$ in total, and the data becomes
+durable on a majority when the chain of the last group finishes,
 \begin{equation}
-  T_{\mathrm{chain}}(k) = \frac{B}{R} + (\nmaj - 1)\,\frac{B}{kR},
+  T_{\mathrm{chain}}(k) = \frac{B}{R} + (\nmaj - 1)\,\frac{B}{kR}.
   \label{eq:chain}
 \end{equation}
-which equals Eq.~\eqref{eq:layered} at $k=1$ and falls as $k$ grows.
-The layered topology gains far less from splitting.
-Even if its recipient leader forwards each chunk as soon as it arrives, it still sends all
-$B$ bytes once to each of the $\nmaj - 1$ followers over the same link.
-The data therefore cannot become durable in less than $(\nmaj - 1)B/R$, which is $2B/R$ at
-$n = 5$, however finely it is split.
+At $k = 1$ this reduces to Eq.~\eqref{eq:layered}, and it decreases as $k$ increases.
+
+The layered topology benefits much less from splitting.
+Even if the recipient leader forwards each chunk as soon as it arrives, it must still
+send all $B$ bytes to each of the $\nmaj - 1$ followers over the same link.
+The data therefore cannot become durable in less than $(\nmaj - 1)B/R$, which is $2B/R$
+for $n = 5$, regardless of how finely the transfer is split.
 
 
 \OurImplementation{}, aims to achieve both properties (a,b) through the migration protocol described next.

@@ -108,6 +108,11 @@ During a crash everything is erased from the memory of the node, such as RDMA bu
 \emph{Soft state} tracks which replicas currently hold the data of a group, and the status of the links in the chain.
 This state is in-memory of each replica. Upon leader crash the leader is able to recover and rebuild broken chain connections from the live replicas.
 
+A crash of the coordinator does not affect a migration that is already under way.
+A new coordinator reaches the same decision about which slots to move and issues the same
+request, and the donor leader continues from the entries already committed in its log.
+The rest of this section therefore considers the crash of a donor or a recipient leader.
+
 
 Recovery always moves forward. Since a state of a slot is on two replica groups, aborting a transaction would be far more complex. A newly elected leader resumes an in-flight group from the last committed entry and rolls forward.
 

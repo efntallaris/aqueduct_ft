@@ -10,6 +10,8 @@ group got and roll it forward.
 For efficiency, the data never goes through the log: the donor leader writes the blocks of $G_i$
 straight into the recipient leader with one-sided RDMA, and the recipient leader replicates them
 to its followers along a chain (Fig.~\ref{fig:migration_flow}).
+\textcolor{red}{TBD: how do we achieve line speeds and no impact on the clients
+performance. TBD: cite aqueduct}
 We first state the failure model (Section~\ref{sec:fault-model}) and give an overview of the
 protocol (Section~\ref{sec:migration-protocol}).
 We then follow one group through the phases of a migration (Section~\ref{sec:migration-phases}),
