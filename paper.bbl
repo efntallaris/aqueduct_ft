@@ -24,6 +24,11 @@ Berk Atikoglu, Yuehai Xu, Eitan Frachtenberg, Song Jiang, and Mike Paleczny.
 Workload analysis of a large-scale key-value store.
 In {\em Proceedings of the 12th ACM SIGMETRICS/PERFORMANCE Joint International Conference on Measurement and Modeling of Computer Systems}, pages 53--64, 2012.
 
+\bibitem{slacker}
+Sean Barker, Yun Chi, Hyun~Jin Moon, Hakan Hacig\"{u}m\"{u}\c{s}, and Prashant Shenoy.
+``Cut me some slack'': Latency-aware live migration for databases.
+In {\em Proceedings of the 15th International Conference on Extending Database Technology (EDBT '12)}, pages 432--443, 2012.
+
 \bibitem{hoard_paper}
 Emery~D. Berger, Kathryn~S. McKinley, Robert~D. Blumofe, and Paul~R. Wilson.
 Hoard: A scalable memory allocator for multithreaded applications.
@@ -59,6 +64,11 @@ Mostafa Elhemali, Niall Gallagher, Nicholas Gordon, Joseph Idziorek, Richard Kro
 Amazon {DynamoDB}: A scalable, predictably performant, and fully managed {NoSQL} database service.
 In {\em Proceedings of the 2022 USENIX Annual Technical Conference (USENIX ATC '22)}, pages 1037--1048, 2022.
 
+\bibitem{squall}
+Aaron~J. Elmore, Vaibhav Arora, Rebecca Taft, Andrew Pavlo, Divyakant Agrawal, and Amr~El Abbadi.
+Squall: Fine-grained live reconfiguration for partitioned main memory databases.
+In {\em Proceedings of the 2015 ACM SIGMOD International Conference on Management of Data}, pages 299--313, 2015.
+
 \bibitem{jemalloc}
 Jason Evans.
 A scalable concurrent malloc(3) implementation for freebsd.
@@ -69,6 +79,11 @@ Bin Fan, David~G. Andersen, and Michael Kaminsky.
 {MemC3}: Compact and concurrent {MemCache} with dumber caching and smarter hashing.
 In {\em Proceedings of the 10th USENIX Symposium on Networked Systems Design and Implementation (NSDI '13)}. USENIX Association, 2013.
 
+\bibitem{gray-reuter}
+Jim Gray and Andreas Reuter.
+{\em Transaction Processing: Concepts and Techniques}.
+Morgan Kaufmann, 1992.
+
 \bibitem{fulva}
 Jiewen Hai, Cheng Wang, Xusheng Chen, Tsz~On Li, Heming Cui, and Sen Wang.
 Fulva: Efficient live migration for in-memory key-value stores with zero downtime.
@@ -78,6 +93,11 @@ In {\em 2019 38th Symposium on Reliable Distributed Systems (SRDS)}, pages 83--8
 A.H. Hunter, Chris Kennelly, Paul Turner, Darryl Gove, Tipp Moseley, and Parthasarathy Ranganathan.
 Beyond malloc efficiency to fleet efficiency: a hugepage-aware memory allocator.
 In {\em 15th {USENIX} Symposium on Operating Systems Design and Implementation ({OSDI} 21)}, pages 257--273. {USENIX} Association, July 2021.
+
+\bibitem{remus}
+Junbin Kang, Le Cai, Feifei Li, Xingxuan Zhou, Wei Cao, Songlu Cai, and Daming Shao.
+Remus: Efficient live migration for distributed databases with snapshot isolation.
+In {\em Proceedings of the 2022 International Conference on Management of Data (SIGMOD '22)}, pages 2232--2245, 2022.
 
 \bibitem{karger-consistent-hashing}
 David Karger, Eric Lehman, Tom Leighton, Rina Panigrahy, Matthew Levine, and Daniel Lewin.
@@ -123,6 +143,11 @@ In {\em Proceedings of the 10th USENIX Symposium on Networked Systems Design and
 Diego Ongaro and John Ousterhout.
 In search of an understandable consensus algorithm.
 In {\em Proceedings of the 2014 USENIX Annual Technical Conference (USENIX ATC '14)}, pages 305--319. USENIX Association, 2014.
+
+\bibitem{ramcloud}
+John Ousterhout, Arjun Gopalan, Ashish Gupta, Ankita Kejriwal, Collin Lee, Behnam Montazeri, Diego Ongaro, Seo~Jin Park, Henry Qin, Mendel Rosenblum, Stephen Rumble, Ryan Stutsman, and Stephen Yang.
+The {RAMCloud} storage system.
+{\em ACM Transactions on Computer Systems}, 33(3):7:1--7:55, 2015.
 
 \bibitem{rumble-log-memory}
 Stephen~M. Rumble, Ankita Kejriwal, and John Ousterhout.

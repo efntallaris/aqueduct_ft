@@ -1,5 +1,9 @@
 Aqueduct YCSB: no replicas against the fault-tolerant protocol (3 replicas)
 Both mixes, both MEASURED, reads served by the LEADER. 2026-11-26.
+data/ REPLACED 2026-11-30 from tail_csv_2026-11-30: same throughput, read and write
+series, but latency_99_9 is now populated for all four Aqueduct arms (it was empty
+before, so only Rocksteady had a tail). The derived tables below carry no percentile
+column and are unchanged.
 
 Imported from ~/Downloads/csv (ycsb_per_second.csv + runs.csv) by
 import_ycsb_suite.py, included here. Arms:

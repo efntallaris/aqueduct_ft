@@ -17,7 +17,7 @@
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.26\textwidth}
     \centering\topoplot
-    \caption{what the split buys, by the model}
+    \caption{time to reach a majority against $k$, by the model}
     \label{fig:topo-model}
   \end{subfigure}
   \par\vspace{4pt}\topolegend
@@ -35,40 +35,42 @@ each partition on a \emph{shard group}: $n$ replicas, one \emph{leader} and its 
 consistent by a leader-based replication protocol (Section~\ref{sec:fault-model}).
 A migration moves a set of slots from a \emph{donor} shard group to a \emph{recipient} shard
 group (Section~\ref{sec:migration-protocol}).
-The paragraphs below examine the two properties such a migration needs, failure atomicity
-and efficiency, using the two designs of Fig.~\ref{fig:topology}.
+We discuss below the two properties such a migration requires, failure atomicity and
+efficiency, with reference to the two designs in Fig.~\ref{fig:topology}.
 
-\paragraph{Migration should be executed as a transaction}
-A system wide migration process (e.g data rebalance), is a set of pairwise data migrations between two shard groups.
-A migration spans two shard groups, $2n$ replicas, and is typically started when a shard is
-already overloaded~\cite{rocksteady}.
-If the migration does not handle crashes, a crash can leave the cluster inconsistent: a slot may
-end up owned by both shard groups or by neither, or its data may reach the recipient while its
-ownership stays with the donor, so that clients read from a replica that lacks the data or lose
-writes~\cite{albatross}.
+\paragraph{Migration should be executed as a transaction.}
+A cluster-wide rebalance consists of a set of pairwise migrations, each between one donor
+and one recipient shard group.
+A single migration spans $2n$ replicas and is typically started when a shard is already
+overloaded~\cite{rocksteady}.
+If it does not handle crashes, a crash can leave the cluster inconsistent.
+A slot may end up owned by both shard groups or by neither, or its data may reach the
+recipient while ownership stays with the donor, so that clients read from a replica that
+lacks the data or lose writes~\cite{albatross}.
 
-Systems that replicate their partitions already have a \emph{replication path}~\cite{raft,paxos-simple}: the leader appends every write to a
-replicated log, an entry commits once a majority of the shard group stores it, and a committed
-entry survives the crash of any minority of the replicas, the leader included.
-In most systems, however, migration is not tied to replication.
-It moves the data along a separate \emph{data path}, outside the replicated log, and where it
-does survive failures, it does so through the migration mechanism alone.
-In other cases, failures are not considered at all~\cite{netmigrate}.
-As a result the migration cannot be transactional.
-The log holds no record of what has already moved, so a new leader has nothing to resume
-from.
-An almost finished migration has to abort.
-Rocksteady~\cite{rocksteady}, for example, hands ownership to the recipient at the start and
-defers re-replicating the migrated records.
-If either side crashes it returns ownership to the
-source and recovers the source from both servers' logs, which is more complex and in some cases
-more of an overhead than a normal recovery.
-\OurImplementation{} puts the migration on both paths (Fig.~\ref{fig:topology}).
-Its control actions, when a transfer starts, when it is durable at the recipient and when it
-is done, are entries on the replication path (Table~\ref{tab:log-entries}), so each transfer
-moves as a transaction that a new leader resumes from the log, rolling the migration forward,
-while the data itself stays off the log and moves along the data path. 
-Pairwise migration transactions can be scheduled as a larger distributed transaction using a two phase commit protocol.
+The replicated log of a shard group is already a \emph{replication
+path}~\cite{raft,paxos-simple}, a path along which data is made durable on a majority.
+In most systems the migration runs beside that path rather than through
+it~\cite{rocksteady,fulva,remus}.
+The data is moved along a separate \emph{data path} that bypasses the replicated log, and
+any handling of failures is provided by the migration mechanism alone.
+In other cases failures are not considered at all~\cite{netmigrate}.
+The migration therefore cannot be transactional.
+The log records nothing about what has already moved, so a newly elected leader has no
+state to resume from, and a migration that is nearly complete must still be abandoned.
+Rocksteady~\cite{rocksteady}, for example, hands ownership to the recipient at the start
+and defers re-replicating the migrated records.
+If either side crashes it returns ownership to the source and recovers the source from the
+logs of both servers, which is more expensive than a normal recovery.
+
+\OurImplementation{} uses both paths (Fig.~\ref{fig:topology}).
+Its control actions, namely when a transfer starts, when it becomes durable at the
+recipient and when it completes, are entries on the replication path
+(Table~\ref{tab:log-entries}).
+Each transfer is therefore a transaction that a newly elected leader resumes from the log
+and carries forward, while the data itself stays off the log and moves along the data path.
+Pairwise migration transactions can be scheduled as a larger distributed transaction using
+a two phase commit protocol~\cite{gray-reuter}.
 \textcolor{red}{to be done 2 phase commit protocol from coordinator to the ones that are in the transaction}
 
 \paragraph{Moving data efficiently.}

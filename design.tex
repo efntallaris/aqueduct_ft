@@ -49,12 +49,12 @@ how it builds and repairs the chain (Section~\ref{sec:chain-replication}).
 \label{sec:fault-model}
 
 \OurImplementation{}'s fault-tolerant migration protocol targets in-memory key-value stores.
-We consider a KVS that (i) partitions the key space into logical units such as shards or slots, (ii) replicates each partition across a set of replicas using a leader-based replication protocol~\cite{raft,paxos-simple,chain-replication} with synchronous writes, and (iii) runs on replicas that fail by crashing (\textcolor{blue}{\emph{fail-stop}}).
+We consider a KVS that (i) partitions the key space into logical units such as shards or slots~\cite{karger-consistent-hashing}, (ii) replicates each partition across a set of replicas using a leader-based replication protocol~\cite{raft,paxos-simple,chain-replication} with synchronous writes, and (iii) runs on replicas that fail by crashing (\textcolor{blue}{\emph{fail-stop}}).
 
 We call the replicas of a partition a \emph{shard group}. One replica acts as the leader and the others as followers. The leader appends writes and other commands to the group's \emph{replicated log}, and an entry is committed only after it has been durably stored by a majority of the shard group.
 A crashed replica loses its in-memory state, but can rejoin later a shard group as a new member and obtain its state from the other replicas through the replication protocol.
 Failed replicas are eventually detected by the others, e.g., through timeouts or broken connections.
-A shard group of $2f+1$ can survice at most $f$ failures. This ensures that every committed update, and the data that is being migrated, survives on at least one replica.
+A shard group of $2f+1$ can survive at most $f$ failures. This ensures that every committed update, and the data that is being migrated, survives on at least one replica.
 
 An elasticity operation involves two shard groups, a \emph{donor} shard group that currently owns the data being migrated, and a \emph{recipient} shard group that will assume ownership.
 Migration proceeds concurrently with client requests.

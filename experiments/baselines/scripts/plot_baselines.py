@@ -210,7 +210,10 @@ for _spec in os.environ.get("MIG_WINDOWS", "").split(","):
 # DOUBLE BLIND: the panel titles must carry the anonymised name the paper uses
 # (\OurImplementation = AnoSys in paper.tex), NOT the real system name. The data
 # directories keep their own names; only the printed titles are anonymised.
-TITLE = {"memelastic": "AnoSys", "aqueduct": "AnoSys", "fulva": "Fulva",
+# memelastic and aqueduct both used to be keyed "AnoSys" because only one of them was
+# ever in a figure at a time. They are now side by side -- different testbeds, different
+# steady states -- so they need separate titles.
+TITLE = {"memelastic": "MemElastic", "aqueduct": "AnoSys", "fulva": "Fulva",
          "aqueduct_ft": "AnoSys + FT", "rocksteady": "Rocksteady",
          "ramcloud": "RAMCloud"}
 SYSTEMS = os.environ.get("SYSTEMS", "memelastic aqueduct_ft rocksteady").split()
@@ -228,18 +231,20 @@ LW_AXIS, LW_DATA, LW_TAIL = 0.6, 1.0, 0.55
 # neighbours -- which is what lets this set drop blue, green and orange and still clear
 # every check with no warnings:
 #
-#   Read  <-> Write    normal dE 20.9, CVD pass   (plum vs raspberry)
-#   Read  <-> p99.9    normal dE 35.1, CVD pass   (plum vs gold)
-#   all three          >= 3:1 against white
+# All three now share panels (a) and (b): the 2026-11-30 export records a p99.9 for
+# every arm, where earlier exports had one only for Rocksteady. So the set must be
+# judged as a TRIAD over all pairs, not pairwise over the ones that co-occur.
 #
-# Validated with the dataviz skill's validate_palette.js. Re-run it before changing any
-# of them, and check the two pairs above rather than the triad: judged as a triad the
-# set is tighter than a general-purpose palette would be, and on this figure that is
-# fine, because the pair it brings close together never shares an axes.
+#   validate_palette.js "#2563eb,#d97706,#e11d48" --mode light --pairs all
+#   lightness band PASS   chroma floor PASS   contrast vs white PASS (all >= 3:1)
+#   worst pair  p99.9 <-> Write   normal dE 16.6, deutan 9.4, tritan 9.3   PASS
 #
-# The gold sits at about 2.9:1 against white, under the 3:1 floor. It is carried as a
-# marker line rather than a hairline, which is the relief the floor asks for, and it is
-# only ever in panel (c). Do not reuse it for a thin rule.
+# Write was #c9184a (raspberry) while it could never meet the rose p99.9. Against it
+# that pair scores normal dE 5.1 and protan 4.0, a hard fail, so Write moved to amber.
+# Re-run the validator with --pairs all before changing any of the three.
+#
+# A gold Write (#ca8a04) also clears separation but sits at 2.94:1 against white, under
+# the 3:1 contrast floor, so it is not used for these hairlines.
 # Throughput is the one series drawn in ink rather than colour, in a charcoal rather
 # than pure #111, which is harsher than the page needs at this size.
 # Overridable so a candidate palette can be rendered without editing this file.
@@ -256,7 +261,7 @@ TAIL_C = os.environ.get("TAIL_COLOR", "#e11d48")     # p99.9, warmer because it 
 # the migration, 2.78 against 2.84 after it. Two solid lines that close simply hide one
 # another on a log axis a decade and a half tall, and the panel then reads as a single
 # green curve with the read series missing.
-WRITE_C = os.environ.get("WRITE_COLOR", "#c9184a")
+WRITE_C = os.environ.get("WRITE_COLOR", "#d97706")
 # Series that are not the panel's primary curve are drawn as POINTS, not as a dash or a
 # dot pattern. A broken line on a 65pt-wide panel reads as a curve with its data missing,
 # which is what sent this figure round several revisions: the projected stretch, the
@@ -319,6 +324,10 @@ def load(system):
     # column at all and the fault-tolerant import does, so this is how a panel ends up
     # with a write line or without one.
     wr = [r.get("latency_write") for r in rows]
+    # The 99.9th percentile of the writes, new in the 2026-11-30 export. Runs that
+    # report one latency per operation type have both tails; the RAMCloud-family
+    # exports have neither column.
+    wtail = [r.get("latency_99_9_write") for r in rows]
     flag = [r.get("in_migration_window") for r in rows]
     return {
         "second": [float(r["second"]) for r in rows],
@@ -326,6 +335,7 @@ def load(system):
         "median_ms": [float(r["latency_median"]) / 1000.0 for r in rows],
         "tail_ms": ([float(v) / 1000.0 for v in tail] if all(tail) else None),
         "write_ms": ([float(v) / 1000.0 for v in wr] if all(wr) else None),
+        "wtail_ms": ([float(v) / 1000.0 for v in wtail] if all(wtail) else None),
         "logged_window": ([float(r["second"]) for r, f in zip(rows, flag) if f == "1"]
                           if any(f == "1" for f in flag) else None),
     }
@@ -449,8 +459,10 @@ for col, system in enumerate(SYSTEMS):
         ax_l.plot(d["second"], d["write_ms"], color=WRITE_C, lw=0.6, marker="o",
                   ms=MS_WRITE, mew=0, zorder=3)
     if SHOW_TAIL and d["tail_ms"]:
-        ax_l.plot(d["second"], d["tail_ms"], color=TAIL_C, lw=LW_TAIL, marker="o",
-                  ms=MS_TAIL, mew=0)
+        ax_l.plot(d["second"], d["tail_ms"], color=LAT_C, lw=LW_TAIL, ls=(0, (1, 1.2)))
+    if SHOW_TAIL and SHOW_WRITE and d.get("wtail_ms"):
+        ax_l.plot(d["second"], d["wtail_ms"], color=WRITE_C, lw=LW_TAIL,
+                  ls=(0, (1, 1.2)))
     sim = SIM.get(system)
     if sim:
         # Each series continues in its own colour, dashed: the dash is what marks the
@@ -550,19 +562,24 @@ fig.supxlabel("Time (s)", fontsize=FS_LABEL, color=INK)
 # read as though their tail latency went missing rather than never having been recorded.
 _anywrite = any(data[s]["write_ms"] for s in SYSTEMS)
 _tailsys = [TITLE.get(s, s) for s in SYSTEMS if data[s]["tail_ms"]]
+_anytail = any(data[s_].get("wtail_ms") for s_ in SYSTEMS)
 handles = [Line2D([], [], color=TPUT_C, lw=LW_DATA, label="Throughput"),
-           Line2D([], [], color=LAT_C, lw=LW_DATA, label="Read" if _anywrite else "Median")]
+           Line2D([], [], color=LAT_C, lw=LW_DATA, label="Latency")]
+if SHOW_TAIL:
+    handles.append(Line2D([], [], color=LAT_C, lw=LW_TAIL, ls=(0, (1, 1.2)),
+                          label="Latency p99.9"))
 if _anywrite and SHOW_WRITE:
+    _writesys = [s_ for s_ in SYSTEMS if data[s_]["write_ms"]]
+    _writecols = ", ".join("(%s)" % chr(ord("a") + SYSTEMS.index(s_))
+                           for s_ in _writesys)
     handles.append(Line2D([], [], color=WRITE_C, lw=0.6, marker="o", ms=MS_WRITE + 0.6,
-                          mew=0, label="Write"))
-if SHOW_TAIL and _tailsys:
-    _tailcols = ", ".join("(%s)" % chr(ord("a") + SYSTEMS.index(s_)) 
-                          for s_ in SYSTEMS if data[s_]["tail_ms"])
-    handles.append(Line2D([], [], color=TAIL_C, lw=LW_TAIL, marker="o", ms=MS_TAIL + 0.6,
-                          mew=0, label="p99.9 %s" % _tailcols
-                                if len(_tailsys) < len(SYSTEMS)
-                                   and os.environ.get("LEG_TAIL_PLAIN") not in ("1", "yes")
-                                else "p99.9"))
+                          mew=0, label="Write %s" % _writecols
+                                if len(_writesys) < len(SYSTEMS)
+                                   and os.environ.get("LEG_WRITE_PLAIN") not in ("1", "yes")
+                                else "Write"))
+    if SHOW_TAIL and _anytail:
+        handles.append(Line2D([], [], color=WRITE_C, lw=LW_TAIL, ls=(0, (1, 1.2)),
+                              label="Write p99.9"))
 if MIG_BAND:
     handles.append(Patch(facecolor=BAND, edgecolor=BAND_EDGE, lw=0.4, label="Migration"))
 if NODATA and not SIM and any(data[s]["second"][-1] < XLIM[1] for s in SYSTEMS):

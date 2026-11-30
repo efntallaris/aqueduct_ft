@@ -140,8 +140,10 @@ ROW_IN = 0.155 if COMPACT else 0.215
 H = 1.35 + (na + nb) * ROW_IN
 fig, (aa, ab) = plt.subplots(2, 1, figsize=(W, H), sharex=True,
                              gridspec_kw={"hspace": 0.30, "height_ratios": [na, nb]})
-draw(aa, order[0], xmax, LA)
-draw(ab, order[1], xmax, LB)
+# Panel letters so the prose can refer to "Figure 8a" / "Figure 8b", the way the
+# baselines figure labels its three systems.
+draw(aa, "(a) " + order[0], xmax, LA)
+draw(ab, "(b) " + order[1], xmax, LB)
 ab.set_xlabel("Time of migration (s)", fontsize=FS, color=INK)
 h = [Patch(facecolor=SHADE[k], label="round %d" % (k + 1)) for k in range(4)]
 h.append(plt.Line2D([], [], marker="v", ms=3.0, ls="none", color=COMMIT,

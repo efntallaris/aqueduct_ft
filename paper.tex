@@ -36,6 +36,7 @@
 \algnewcommand{\EndUpon}{\Statex \textbf{end upon}}
 
 \newcommand{\added}[1]{\textcolor{blue!70!black}{#1}}
+% \newcommand{\green}[1]{\textcolor{green!45!black}{#1}}   % unused
 \newcommand{\deleted}[1]{\sout{#1}}
 
 \newcommand{\nmaj}{n_{\mathrm{majority}}}
@@ -52,7 +53,7 @@
 
 \begin{abstract}
 Elastically scaling distributed key-value stores (redistributing key-value shards in an online manner) is an important way to gracefully absorb load variations in modern data centers, and rapid data migration is a key enabler of elasticity.
-While several distributed key-value stores (KVSs) have targeted rapid data migration, none so far have investigated the efficent integration of data migration and replication mechanisms, nor have they studied fault-tolerance aspects of the data migration process (i.e., its robustness under failures).
+While several distributed key-value stores (KVSs) have targeted rapid data migration, none so far have investigated the efficient integration of data migration and replication mechanisms, nor have they studied fault-tolerance aspects of the data migration process (i.e., its robustness under failures).
 %in non-replicated systems, migration performance is impacted when considering replicated setups, 
 %leading to reduced migration throughput and higher duration. 
 In this paper we present \OurImplementation{}, 
@@ -66,7 +67,9 @@ Under crash failures, \OurImplementation{} can recover a migration transaction i
 \input{introduction.tex}
 \input{motivation.tex}
 \input{design.tex}
+\input{implementation.tex}
 \input{evaluation.tex}
+\input{related_work.tex}
 \input{migration_rdma_faq.tex}
 
 \clearpage

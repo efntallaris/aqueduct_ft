@@ -30,7 +30,7 @@
   \def\rowa{22} \def\rowb{48} \def\rowc{74} \def\rowd{100} \def\rowe{126}
 
   % one bounding box for all three panels, so that they scale alike
-  \useasboundingbox (0,0) rectangle (178,148);
+  \useasboundingbox (0,0) rectangle (178,164);
 
   % --- which shard group each column is, in the style of illustrations/1.tex ---
   \node[font=\fontsize{7.5}{9}\fontfamily{ptm}\bfseries,anchor=base] at (\Dx,6) {Donor shard group};
@@ -133,7 +133,7 @@
   % the fourth recipient follower is level with the leader, at \Ly
 
   % the same bounding box as \topopanel, so the panels scale alike
-  \useasboundingbox (0,0) rectangle (178,148);
+  \useasboundingbox (0,0) rectangle (178,164);
 
   % --- which shard group each column is --------------------------------------
   \node[font=\fontsize{7.5}{9}\fontfamily{ptm}\bfseries,anchor=base] at (\Dx,6) {Donor shard group};
@@ -207,13 +207,14 @@
     % Nothing is split, so the one B that enters the log path is the whole of it, and the
     % leader sends all of it to each follower in turn over its single uplink. That is the
     % (nmaj - 1) B/R the panel exists to show, hence one B and one R.
-    % B sits on the spine, the stretch of the log path every branch shares, at the middle
-    % gap between the followers. That is where the lane is free, it keeps the block off
-    % the crowded corner by the leader, and it puts B and R at the same place in the
-    % column that the chain panel puts its chunk markers and theirs.
-    \node[chunk,minimum width=14pt,minimum height=10pt,
-          font=\fontsize{8.5}{10}\fontfamily{ptm}\selectfont] at (170,74.5) {\textit{B}};
-    \node[lbl,anchor=east,font=\fontsize{7.5}{9}\fontfamily{ptm}\bfseries] at (160,74.5) {R};
+    % B sits on the spine, the stretch of the log path every branch shares, along its
+    % run at the foot of the panel. Every branch to a follower leaves from there, so it
+    % is the one place the whole of B demonstrably passes, and the lane is free: the
+    % foot run carries no box, and B stays clear of the crowded corner by the leader.
+    \node[chunk,minimum width=34pt,minimum height=12pt,
+          font=\fontsize{9}{11}\fontfamily{ptm}\selectfont] at (146.5,153) {\textit{B}};
+    \node[lbl,inner sep=1.5pt,
+          font=\fontsize{7.5}{9}\fontfamily{ptm}\bfseries] at (126,138) {R};
   \fi
   \ifnum#1=3
     % The leader feeds its successor only, and the chain relays up the column. Every hop
@@ -248,7 +249,7 @@
 \newcommand{\topoblank}{%
 \scalebox{\topozoom}{%
 \begin{tikzpicture}[x=1pt,y=-1pt,topostyle]
-  \useasboundingbox (0,0) rectangle (178,148);
+  \useasboundingbox (0,0) rectangle (178,164);
 \end{tikzpicture}}%
 }
 
@@ -272,10 +273,12 @@
     layered/.style={draw=ink,line width=1.6pt,dash pattern=on 4pt off 2.5pt},
     chain/.style={draw=ink,line width=1.6pt,line join=round},
     grid/.style={draw=ink!45,line width=0.5pt,dash pattern=on 1.2pt off 1.6pt}]
-  % Taller than the panels' 148 units, because this one is drawn at \topoplotzoom and
-  % would otherwise come out markedly shorter than them in the row. One unit of
-  % B/R is 58 units here, against 32.75 before.
-  \useasboundingbox (0,22) rectangle (178,222);
+  % Taller than the panels, because this one is drawn at \topoplotzoom and would
+  % otherwise come out markedly shorter than them in the row. One unit of B/R is 58
+  % units here, against 32.75 before. The box is centred on the drawing, which spans
+  % y 26 to 224, so that the plot sits level with the panels beside it rather than
+  % riding high above a band of white.
+  \useasboundingbox (0,14.5) rectangle (178,236);
 
   \node[ticklbl,inner sep=0pt] at (14,112.0)
     {\rotatebox{90}{migration transfer duration ($B/R$)}};
