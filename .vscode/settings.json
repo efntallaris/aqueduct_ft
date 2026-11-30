@@ -1,3 +1,64 @@
 {
-    "tlaplus.tlc.modelChecker.options": "-workers 1 -coverage 1"
+    "tlaplus.tlc.modelChecker.options": "-workers 1 -coverage 1",
+
+    // ---- Live preview -------------------------------------------------------
+    // Save (or just stop typing for a second, see files.autoSave below) and
+    // LaTeX Workshop rebuilds paper.pdf and refreshes the preview tab.
+    // Set to "never" because a `latexmk -pvc` watcher is running in a terminal and owns
+    // the build. Two builders on one set of .aux files corrupt each other. To hand the job
+    // back to the editor: stop the watcher (Ctrl+C in its terminal) and set this to
+    // "onFileChange".
+    "latex-workshop.latex.autoBuild.run": "never",
+    "latex-workshop.view.pdf.viewer": "tab",
+    "latex-workshop.synctex.afterBuild.enabled": true,
+
+    // One recipe only, so no "which recipe?" prompt. It is the same latexmk
+    // invocation the Makefile uses, so .latexmkrc still governs $bibtex_use=0
+    // and the figure regeneration hook.
+    "latex-workshop.latex.recipes": [
+        {
+            "name": "latexmk (paper.tex)",
+            "tools": ["latexmk"]
+        }
+    ],
+    "latex-workshop.latex.tools": [
+        {
+            "name": "latexmk",
+            "command": "latexmk",
+            "args": [
+                "-synctex=1",
+                "-interaction=nonstopmode",
+                "-file-line-error",
+                "-pdf",
+                "%DOC%"
+            ],
+            "env": {}
+        }
+    ],
+    "latex-workshop.latex.recipe.default": "first",
+
+    // Keep the aux/fls/fdb files: they are what makes rebuilds ~2s instead of ~27s.
+    "latex-workshop.latex.autoClean.run": "never",
+
+    // paper.bbl is hand-maintained; never let a tool treat it as generated.
+    "latex-workshop.latex.clean.fileTypes": [
+        "*.aux", "*.blg", "*.idx", "*.ind", "*.lof", "*.lot", "*.out",
+        "*.toc", "*.acn", "*.acr", "*.alg", "*.glg", "*.glo", "*.gls",
+        "*.fls", "*.log", "*.fdb_latexmk", "*.snm", "*.nav", "*.vrb"
+    ],
+
+    // ---- Editing ------------------------------------------------------------
+    "files.autoSave": "afterDelay",
+    "files.autoSaveDelay": 1200,
+    "[latex]": {
+        "editor.wordWrap": "on",
+        "editor.formatOnSave": false,
+        "editor.suggest.showWords": false
+    },
+    "[bibtex]": {
+        "editor.wordWrap": "on"
+    },
+    "files.associations": {
+        "*.tex": "latex"
+    }
 }
