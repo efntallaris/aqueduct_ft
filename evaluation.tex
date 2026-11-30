@@ -13,6 +13,8 @@ We try to answer the following research questions.
 
 \paragraph{Setup.}
 \label{sec:eval-setup}
+\textcolor{red}{TBD: define \OurImplementation{} and \OurImplementation{} + FT here,
+the two configurations are used throughout the section without being introduced.}
 The testbed is 12 CloudLab~\cite{cloudlab} c6620 nodes, ten running the store and two driving the workload.
 Each node has a 28-core Intel Xeon Gold 5512U at 2.1GHz and 128GB of memory, and the migration runs with RDMA over a 100Gbit link, on the node's Intel E810-C NIC.
 The Redis Cluster~\cite{redisclusterconfig} initially starts with 3 shard groups of 3 replicas each, and scales to 6 shard groups after the elasticity action. Three donor shard groups hand 2730 slots each to three recipient shard groups. The block size is 2MB per block. The overall dataset size is \added{130GB, of which the 8190 migrated slots hold 65GB}.
