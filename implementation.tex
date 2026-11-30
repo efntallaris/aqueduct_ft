@@ -4,29 +4,12 @@
 We implemented \OurImplementation{} as a fork of Redis 8.6.2. Redis Cluster provides the
 slot-based partitioning, and the replicated log of each shard group is the RedisRaft
 module. The migration protocol is about 19k lines of C on top of that: 11.4k lines for the
-donor and recipient side of a migration, 4.7k for the chain replication of the recipient
-shard group, and 3k for the RDMA library and the allocator.
+donor and the recipient side of a migration, 4.7k for the chain replication of the
+recipient shard group, and 3k for the RDMA library and the allocator.
 
-The control actions and the data take different paths, as described in
-Section~\ref{sec:migration-protocol}. Control messages between the two leaders are
-ordinary Redis commands over TCP. The data moves with one-sided RDMA writes over
-\texttt{libibverbs}, straight into landing buffers that the recipient registers before the
-transfer starts, so no command and no log entry carries a key.
-
-The four entries of Table~\ref{tab:log-entries} are new Raft log entry types in the module.
-\texttt{START($G_i$)} and \texttt{DONE($G_i$)} are appended to the donor's log, and
-\texttt{TXN\_START($G_i$)} and \texttt{TRANSFER\_DURABLE($G_i$)} to the recipient's. A
-fifth entry redirects the writes of the slots of $G_i$ to the recipient while reads are
-still served by the donor, which is what makes the double read of
-Section~\ref{sec:serving-during-migration} work. A replica learns the state of a migration only by
-applying these entries, so a newly elected leader needs no extra state.
-
-Each leader runs the Migration Manager as a separate thread, so a migration never blocks
-the event loop that serves clients. On the recipient the work is split further: one thread
-registers the landing buffers, one forwards each group down the chain, and a pool of
-threads runs the index update. The QP setup and the memory registration also run off the
-event loop, because both block for long enough to be visible in the client latency.
-
-Keys are stored in the 2MB blocks of the slot-aware allocator, and a block belongs to
-exactly one slot. Migrating a group therefore means moving whole blocks, and the recipient
-can land them without touching its index until the index update runs.
+The two paths of Section~\ref{sec:migration-protocol} are separate in the code. Control
+messages between the two leaders are ordinary Redis commands over TCP, and the four
+entries of Table~\ref{tab:log-entries} are new Raft entry types in the module. The data
+moves with one-sided RDMA writes over \texttt{libibverbs}, straight into landing buffers
+that the recipient registers before the transfer starts, so no command and no log entry
+carries a key.
