@@ -11,6 +11,4 @@ recipient shard group, and 3k for the RDMA library and the allocator.
 The two paths of Section~\ref{sec:migration-protocol} are separate in the code. Control
 messages between the two leaders are ordinary Redis commands over TCP, and the four
 entries of Table~\ref{tab:log-entries} are new Raft entry types in the module. The data
-moves with one-sided RDMA writes over \texttt{libibverbs}, straight into landing buffers
-that the recipient registers before the transfer starts, so no command and no log entry
-carries a key.
+moves with one-sided RDMA writes over \texttt{libibverbs}.
