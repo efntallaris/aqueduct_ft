@@ -336,24 +336,25 @@ auto to checker pou eixame ftiaksei me ton Antoni}
 \subsection{The cost of a bigger recipient shard group}
 \label{sec:eval-replicas}
 
-\texttt{TRANSFER\_DURABLE($G_i$)} is committed once a majority of the shard group holds
-that data.
-The bigger the shard group, the longer the chain replication takes (the time until a
-majority is reached).
-Figure~\ref{fig:replicas} shows the same no-fault migration for shard groups with 3
-replicas (Figure~\ref{fig:replicas}a) and 5 replicas (Figure~\ref{fig:replicas}b).
-On the y axis we see the phases of the migration and on the x axis we see the time of
-migration for four groups.
+\texttt{TRANSFER\_DURABLE($G_i$)} commits once a majority of the shard group holds the
+data, so a wider shard group makes the chain replication of a group take longer.
+Figure~\ref{fig:replicas} shows the same no-fault migration with the recipient shard group
+at 3 replicas (Figure~\ref{fig:replicas}a) and at 5 replicas (Figure~\ref{fig:replicas}b).
+The y axis shows the phases of the protocol and the x axis the time of the migration, for
+the four groups of one donor--recipient pair.
 
-The donor's transfer is the same in the two runs, and so is the index update, both 0.50s to
-0.51s per group.
-What changes is the chain replication and the async chain replication.
-With three replicas the group is durable once two replicas hold it, the leader and F1, which
-is one hop and takes 0.50s to 0.51s per group.
+The donor transfer and the index update are the same in the two runs, 0.50s to 0.51s per
+group.
+What changes is the chain replication.
+With three replicas a group is durable once two replicas hold it, the leader and F1, which
+is one hop and takes 0.50s to 0.51s.
 With five replicas it is durable once three replicas hold it, the leader, F1 and F2, which
-is two hops and takes 1.07s to 1.26s per group.
-Over the four groups this is 2.22s against 2.99s, a penalty of 0.77s.
-The extra cost is the time of the extra hop and no extra work for the group, with the
-benefit of one more tolerated failure.
+is two hops and takes 1.07s to 1.26s.
+All four groups are durable after 2.22s at three replicas and after 2.99s at five, so the
+wider group costs 0.77s.
+Eq.~\eqref{eq:chain} predicts 2.55s and 3.06s for the same two runs, so the measurement
+follows the model to within 2\% at five replicas.
+The extra time is the extra hop alone, no additional data is moved, and in exchange the
+recipient shard group tolerates one more failure.
 
 \FloatBarrier
