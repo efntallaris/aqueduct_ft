@@ -5,7 +5,12 @@
 During migration a set of slots is being moved from a donor shard group to a recipient shard group.
 A coordinator $C$ splits the slots into $k$ \emph{migration groups} $G_1, \dots, G_k$ and instructs the donor leader to migrate them to the recipient leader.
 These groups are the $k$ chunks of the model of Section~\ref{sec:motivation}, so splitting a migration into groups is what lets every link of the chain carry a different one at the same time, and $k$ is the knob of Eq.~\eqref{eq:chain}.
-Groups are moved in the form of a transaction, by the \emph{Migration Manager (MM)} (a dedicated thread that controls the migration) of each leader.
+A migration is one transaction over a donor--recipient pair, split into $k$ subtransactions, one per migration group, and each one is run by the \emph{Migration Manager (MM)}, a dedicated thread on each leader that controls the migration.
+A group commits when \texttt{TRANSFER\_DURABLE($G_i$)} is committed in the recipient's log, and the donor records the outcome with \texttt{DONE($G_i$)}.
+The migration commits once every group has, with \texttt{TXN\_MIGRATION\_DONE} in the donor's log.
+This is not nesting in the usual sense.
+A group never aborts: after a crash we repeat the group that was in flight instead of undoing the groups that already finished.
+A group that has committed also hands its slots over straight away, so the recipient starts serving them before the migration as a whole commits.
 Each group $G_i = \{s_1, \dots, s_m\}$ is a set of slots, and each slot $s_j$ contains the keys that map to it (e.g., by hashing), together with their values.
 The key-value pairs of a slot are stored in blocks of SAMM allocator that the slot owns.
 Migrating $G_i$ means transferring the blocks of its slots belonging to $G_i$.

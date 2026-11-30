@@ -68,8 +68,9 @@ logs of both servers, which is more expensive than a normal recovery.
 Its control actions, namely when a transfer starts, when it becomes durable at the
 recipient and when it completes, are entries on the replication path
 (Table~\ref{tab:log-entries}).
-Each transfer is therefore a transaction that a newly elected leader resumes from the log
-and carries forward, while the data itself stays off the log and moves along the data path.
+Each transfer is therefore a subtransaction of the migration that a newly elected leader
+resumes from the log and carries forward, while the data itself stays off the log and
+moves along the data path.
 Pairwise migration transactions can be scheduled as a larger distributed transaction using
 a two phase commit protocol~\cite{gray-reuter}.
 \textcolor{red}{to be done 2 phase commit protocol from coordinator to the ones that are in the transaction}

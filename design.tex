@@ -3,10 +3,10 @@
 
 \OurImplementation{} makes migration failure-atomic and efficient by integrating it with
 replication rather than running it beside it.
-For failure atomicity, it moves each group $G_i$ as a transaction whose progress is recorded by
-four entries in the replicated logs of the donor and the recipient shard groups
-(Table~\ref{tab:log-entries}), so a newly elected leader can tell from its own log how far each
-group got and roll it forward.
+For failure atomicity, it runs a migration as one transaction with a subtransaction per
+group $G_i$, whose progress is recorded by four entries in the replicated logs of the
+donor and the recipient shard groups (Table~\ref{tab:log-entries}), so a newly elected
+leader can tell from its own log how far each group got and roll it forward.
 For efficiency, the data never goes through the log: the donor leader writes the blocks of $G_i$
 straight into the recipient leader with one-sided RDMA, and the recipient leader replicates them
 to its followers along a chain (Fig.~\ref{fig:migration_flow}).
