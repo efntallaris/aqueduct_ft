@@ -5,7 +5,7 @@ We implemented \OurImplementation{} as a fork of Redis
 8.6.2~\textcolor{red}{[TBD: cite Redis 8.6.2]}. Redis Cluster provides the
 slot-based partitioning, and the replicated log of each shard group is the RedisRaft
 module~\textcolor{red}{[TBD: cite the RedisRaft module]}. The migration protocol is about
-19k lines of C on top of that.
+4k lines of code.
 
 The two paths of Section~\ref{sec:migration-protocol} are separate in the code. Control
 messages between the two leaders are ordinary Redis commands over TCP, and the four
