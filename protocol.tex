@@ -109,8 +109,12 @@ During a crash everything is erased from the memory of the node, such as RDMA bu
 This state is in-memory of each replica. Upon leader crash the leader is able to recover and rebuild broken chain connections from the live replicas.
 
 A crash of the coordinator does not affect a migration that is already under way.
-A new coordinator reaches the same decision about which slots to move and issues the same
-request, and the donor leader continues from the entries already committed in its log.
+Once \texttt{START($G_i$)} is committed in the donor's log, the migration is owned by the
+donor leader, which drives every group to completion and appends
+\texttt{TXN\_MIGRATION\_DONE} itself (Algorithm~\ref{alg:donor-recovery}), without any
+further instruction from a coordinator.
+A migration whose \texttt{START} was never committed has not begun, and a new coordinator
+is free to decide again.
 The rest of this section therefore considers the crash of a donor or a recipient leader.
 
 
