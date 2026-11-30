@@ -352,9 +352,5 @@ With five replicas it is durable once three replicas hold it, the leader, F1 and
 is two hops and takes 1.07s to 1.26s.
 All four groups are durable after 2.22s at three replicas and after 2.99s at five, so the
 wider group costs 0.77s.
-Eq.~\eqref{eq:chain} predicts 2.55s and 3.06s for the same two runs, so the measurement
-follows the model to within 2\% at five replicas.
-The extra time is the extra hop alone, no additional data is moved, and in exchange the
-recipient shard group tolerates one more failure.
 
 \FloatBarrier
