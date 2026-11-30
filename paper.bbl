@@ -1,8 +1,18 @@
 \begin{thebibliography}{10}
 
+\bibitem{redis}
+Redis.
+Accessed 2026-11-30.
+https://redis.io/.
+
 \bibitem{redisclusterconfig}
 Redis cluster specification.
 Accessed 2026-11-30.
+
+\bibitem{redisraft}
+Redisraft: A raft-based strongly consistent redis module.
+Accessed 2026-11-30.
+https://github.com/redislabs/redisraft.
 
 \bibitem{slicer}
 Atul Adya, Daniel Myers, Jon Howell, Jeremy Elson, Colin Meek, Vishesh Khemani, Stefan Fulger, Pan Gu, Lakshminath Bhuvanagiri, Jason Hunter, Roberto Peon, Larry Kai, Alexander Shraer, Arif Merchant, and Kfir Lev-Ari.
@@ -148,6 +158,11 @@ In {\em Proceedings of the 2014 USENIX Annual Technical Conference (USENIX ATC '
 John Ousterhout, Arjun Gopalan, Ashish Gupta, Ankita Kejriwal, Collin Lee, Behnam Montazeri, Diego Ongaro, Seo~Jin Park, Henry Qin, Mendel Rosenblum, Stephen Rumble, Ryan Stutsman, and Stephen Yang.
 The {RAMCloud} storage system.
 {\em ACM Transactions on Computer Systems}, 33(3):7:1--7:55, 2015.
+
+\bibitem{incremental-elasticity}
+Antonis Papaioannou and Kostas Magoutis.
+Incremental elasticity for {NoSQL} data stores.
+In {\em 2017 IEEE 36th Symposium on Reliable Distributed Systems (SRDS)}, pages 174--183, 2017.
 
 \bibitem{rumble-log-memory}
 Stephen~M. Rumble, Ankita Kejriwal, and John Ousterhout.

@@ -2,12 +2,12 @@
 \label{sec:implementation}
 
 We implemented \OurImplementation{} as a fork of Redis
-8.6.2~\textcolor{red}{[TBD: cite Redis 8.6.2]}. Redis Cluster provides the
+8.6.2~\cite{redis}. Redis Cluster provides the
 slot-based partitioning, and the replicated log of each shard group is the RedisRaft
-module~\textcolor{red}{[TBD: cite the RedisRaft module]}. The migration protocol is about
+module~\cite{redisraft}. The migration protocol is about
 4k lines of code.
 
 The two paths of Section~\ref{sec:migration-protocol} are separate in the code. Control
-messages between the two leaders are ordinary Redis commands over TCP, and the four
+messages between the two leaders are ordinary Redis commands over TCP, and the five
 entries of Table~\ref{tab:log-entries} are new Raft entry types in the module. The data
 moves with one-sided RDMA writes over \texttt{libibverbs}.

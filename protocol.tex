@@ -8,6 +8,9 @@ These groups are the $k$ chunks of the model of Section~\ref{sec:motivation}, so
 A migration is one transaction over a donor--recipient pair, split into $k$ subtransactions, one per migration group, and each one is run by the \emph{Migration Manager (MM)}, a dedicated thread on each leader that controls the migration.
 A group commits when \texttt{TRANSFER\_DURABLE($G_i$)} is committed in the recipient's log, and the donor records the outcome with \texttt{DONE($G_i$)}.
 The migration commits once every group has, with \texttt{TXN\_MIGRATION\_DONE} in the donor's log.
+The donor leader appends this entry once every group carries \texttt{DONE($G_i$)}, and a newly
+elected donor leader reads it to tell whether a migration is still in flight before it resumes
+any group (Algorithm~\ref{alg:donor-recovery}).
 This is not nesting in the usual sense.
 A group never aborts: after a crash we repeat the group that was in flight instead of undoing the groups that already finished.
 A group that has committed also hands its slots over straight away, so the recipient starts serving them before the migration as a whole commits.
@@ -191,7 +194,7 @@ The tombstones are synchronised through the log as well, so every replica of the
 shard group holds the same ones, and a newly elected leader finds the tombstones of $G_i$
 already in place.
 
-\textcolor{red}{isos auto to example na min xreiazete}
+\textcolor{blue}{isos auto to example na min xreiazete}
 As an example, consider a key $k$ that sits in a block of $G_i$ with the old value $v_0$,
 and a client that writes $k = v_1$ at the recipient after \texttt{TXN\_START($G_i$)}.
 If the write commits first, the index update finds $k$ and does not change the index, so $k$

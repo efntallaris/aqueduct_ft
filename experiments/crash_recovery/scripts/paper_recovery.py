@@ -15,6 +15,7 @@ Rows are built from what the run contains, so every scenario works:
   follower and its re-forward), then the pair's rounds: copy, replication to F1, index update.
 Drawn at print size: the text sizes below are the sizes on paper. Grayscale; red marks the fault."""
 import sys, json, re, math
+import os as _os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -141,6 +142,14 @@ if RF:
         (n for r, n in zip(rounds, num) if r["reship"] and r["ok"]), None) or next(
         (n for r, n in zip(rounds, num) if not r["ok"]), None) or next(
         (n for r, n in zip(rounds, num) if r["copy"][0] < k0_ and (r.get("done") or 1e9) > k0_), None) or 1
+    # HELD_G overrides that number for the kinds whose note names the group the new leader
+    # ALREADY HAS (self/peer/durable). The rule above reads the group off the logs, and for S12
+    # that is the pair's first round: HOOK before_recp_durable id=1 and HOOK follower_forward on
+    # the chain session of slots 0-681 both target it, and its TXN_DONE lands at +2.38s. The
+    # paper names that group G2, so the Makefile passes HELD_G=2 for S12. Set it only to match
+    # the paper's numbering, never to describe a different group.
+    if RF["kind"] in ("self", "peer", "durable") and _os.environ.get("HELD_G"):
+        rn = int(_os.environ["HELD_G"])
     ARW = r"$\rightarrow$"
     kind = RF["kind"]
     if kind == "none":

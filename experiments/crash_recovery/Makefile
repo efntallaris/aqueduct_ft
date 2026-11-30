@@ -47,6 +47,9 @@ GRID_DROP   ?= copy
 
 PHASE_PDF := $(SCEN:%=figures/%.pdf)
 SMALL_PDF := $(SCEN:%=figures/grid/%.pdf)
+
+# The group number the S6 panel's note names: the paper calls S12's held group G2.
+HELD_G_S12 ?= 2
 PHASE_JSON:= $(SCEN:%=derived/F_%.json)
 CSV       := derived/ycsb/ycsb_per_second.csv
 
@@ -85,6 +88,7 @@ figures/grid/%.pdf: derived/F_%.json scripts/paper_recovery.py
 	@mkdir -p figures/grid
 	@if echo " $(GRID_LEFT) " | grep -q " $* "; then lbl=1; w=$(GRID_WL); g=$(GRID_LEFTIN); \
 	 else lbl=0; w=$(GRID_W); g=0.10; fi; \
+	 HELD_G="$(HELD_G_$*)" \
 	 SHOW_REC=0 SHOW_YCSB=$(SHOW_YCSB) SHOW_IDXREP=0 XLABEL=0 YLABEL=0 FLOW_ARROWS=0 \
 	 LANE_H=$(GRID_LANE_H) \
 	 FS=$(FS_TXT) FT=$(FT_TXT) FS_MIN=$(FS_FLOOR) \

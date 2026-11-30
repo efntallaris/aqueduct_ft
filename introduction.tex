@@ -1,32 +1,39 @@
 \section{Introduction}
 \label{sec:introduction}
 
-Modern data centers absorb load variations by scaling their storage tier elastically:
-shards of the key space are redistributed across nodes while the store keeps serving
-clients~\cite{slicer,shard-manager,akkio}.
-How quickly a cluster reacts depends on how fast it moves data, and recent distributed
-key-value stores (KVSs)~\cite{mica,memc3} therefore push migration times down to a few
-seconds~\cite{rocksteady,netmigrate}.
+Modern data centers serve much of their data from distributed key-value stores
+(KVSs)~\cite{mica,memc3}.
+In key-value stores, workloads change fast, and during load spikes the capacity of the
+store must rapidly increase~\cite{incremental-elasticity}.
+Increasing the capacity means adding new nodes, and adding nodes only helps once part of
+the data has moved onto them.
+Shards of the key space are therefore redistributed across nodes in an online manner,
+while the store keeps serving clients~\cite{slicer,shard-manager,akkio}.
+A cluster reacts to such spikes by moving data rapidly.
+Recent work has addressed the duration of a migration and the performance that clients
+observe while it is in progress~\cite{rocksteady,fulva,netmigrate}.
+These works, however, do not address replication.
 
-Production deployments, however, are
+In production, every shard is
 replicated~\cite{dynamodb,dynamodb-atc22,cassandra-paper,bigtable,scaling-memcache}.
-Each shard is held by a \emph{shard group}, a set of replicas kept consistent by a
-leader-based protocol such as Raft~\cite{raft,paxos-simple}, for both durability and
-availability.
-Work on data migration has focused on performance, and where replication is present it
-sits underneath the migration rather than carrying
+A common arrangement is for each shard to be held by a \emph{shard group}, a set of
+replicas kept consistent by a leader-based protocol such as Raft~\cite{raft,paxos-simple},
+which provides both durability and availability~\cite{dynamodb-atc22}.
+Where replication is present, it sits underneath the migration rather than carrying
 it~\cite{rocksteady,fulva,slacker,remus,squall}.
 Two problems follow from that.
-First, replication is treated as an overhead to be kept off the migration path.
-Rocksteady defers re-replication of the migrated data until the transfer completes,
-because making each moved record durable inline would slow the
-migration~\cite{rocksteady}.
-The reported numbers therefore describe a migration whose data is not yet replicated,
-and the deferral leaves the moved data outside the replication protocol for the duration.
+First, replication is kept off the migration path.
+Making each migrating key-value pair durable during the migration is
+expensive~\cite{rocksteady}.
+Rocksteady~\cite{rocksteady} therefore defers re-replication, writing the migrated records to the target's
+recovery log only after all the data has moved.
+The copies are only postponed, and they still leave the target over one link, one copy for
+every backup that has to hold them.
 Second, migration and replication are treated as two independent actions, so a migration
-in flight is not covered by the guarantees that the replication protocol already provides.
-Where a crash during a migration is handled at all, it is handled by a separate recovery
-mechanism, independent of the one that already makes client writes
+in flight is not covered by the guarantees that the replication protocol already provides
+and cannot provide atomicity.
+The systems that do handle a crash during a migration use a separate recovery mechanism,
+independent of the one that already makes client writes
 durable~\cite{rocksteady,remus,squall}.
 
 In this paper we present \OurImplementation{}, a distributed KVS in which data migration
@@ -41,26 +48,23 @@ The control actions of a migration (when a migration group starts moving, when i
 has become durable, and when ownership changes hands) are appended to the replicated log
 and therefore follow the standard replication protocol.
 
-Because the actions of a migration are controlled through the replicated log,
-\OurImplementation{} can schedule migration in the manner of a transaction.
+\OurImplementation{} can therefore schedule migration in the manner of a transaction.
 Each migration group is handed over by committed log entries, so writes to its slots are
-served either by the donor or by the recipient, and a crash cannot leave them served by
-both.
+served either by the donor or by the recipient.
 The crash of a donor or a recipient leader is recovered by replaying the log rather than by
 abandoning and restarting the transfer, so a migration tolerates the same failures as the
 shard groups themselves.
 
-In our experiments, integrating replication into the migration costs 8.0\% of steady-state
-throughput under a read-heavy workload and 7.9\% under a write-heavy one, while the
-duration of the migration is unchanged at three replicas.
-The migration moves 65GB in 7.09s, which is 73.3Gb/s over a 100Gbit link while the clients
-keep running.
+In our experiments \OurImplementation{} moves 65GB in 7.09s while the clients keep running,
+and replication leaves that duration unchanged at three replicas.
 The state-of-the-art Rocksteady~\cite{rocksteady} loses 72\% of its throughput and spends
-82s below its pre-migration level on the read-heavy workload, against 4.9\% over the seven
-seconds of the migration for \OurImplementation{}.
+82s below its pre-migration level on the read-heavy workload, while \OurImplementation{}
+never falls below its pre-migration throughput on that workload.
 Under six crash scenarios injected during a migration, every migration still runs to
 completion, recovering in less than 3.4s and finishing at most 3s later than a failure-free
 one.
+\textcolor{blue}{Fault tolerance costs 9.8\% of steady-state throughput under a read-heavy
+workload and 9.9\% under an even one.}
 
 In summary, our contributions in this paper are :
 \begin{itemize}

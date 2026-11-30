@@ -214,7 +214,7 @@ for _spec in os.environ.get("MIG_WINDOWS", "").split(","):
 # ever in a figure at a time. They are now side by side -- different testbeds, different
 # steady states -- so they need separate titles.
 TITLE = {"memelastic": "MemElastic", "aqueduct": "AnoSys", "fulva": "Fulva",
-         "aqueduct_ft": "AnoSys + FT", "rocksteady": "Rocksteady",
+         "aqueduct_ft": "AnoSysFt", "rocksteady": "Rocksteady",
          "ramcloud": "RAMCloud"}
 SYSTEMS = os.environ.get("SYSTEMS", "memelastic aqueduct_ft rocksteady").split()
 

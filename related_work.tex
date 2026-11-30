@@ -1,7 +1,7 @@
-\section{\textcolor{red}{Related work}}
+\section{\textcolor{blue}{Related work}}
 \label{sec:related}
 
-{\color{red}
+{\color{blue}
 \noindent\textbf{Live migration in key-value stores.}
 Existing migration protocols differ in when ownership of the migrated data is transferred
 to the destination, and this determines what the clients observe during the migration.
@@ -22,7 +22,7 @@ This avoids the downtime, but the destination has to serve requests for records 
 not yet received, which increases latency for the duration of the migration.
 Rocksteady~\cite{rocksteady} mitigates this with a priority-pull mechanism, in which the
 destination fetches hot records from the source on demand.
-Rocksteady also defers the re-replication of the migrated records until after the transfer
+Rocksteady~\cite{rocksteady} also defers the re-replication of the migrated records until after the transfer
 has finished, since making each record durable during the transfer would reduce migration
 throughput.
 Consequently, the migrated data is not covered by the durability mechanism while the
