@@ -3,9 +3,8 @@
 
 Elastic scaling moves data between replicated groups of servers while they keep serving
 clients.
-We consider key-value stores that partition their key space into \emph{slots} and keep
-each partition on a \emph{shard group}: $n$ replicas, one \emph{leader} and its followers, kept
-consistent by a leader-based replication protocol (Section~\ref{sec:fault-model}).
+We consider key-value stores that partition their key space into slots, each held by
+a shard group of $n$ replicas (Section~\ref{sec:fault-model}).
 A migration moves a set of slots from a \emph{donor} shard group to a \emph{recipient} shard
 group (Section~\ref{sec:migration-protocol}).
 Below we examine the two properties such a migration must provide, failure atomicity and
@@ -17,21 +16,22 @@ Section~\ref{sec:eval-sota} also measures what replication costs in steady state
 Consider the two topologies of Fig.~\ref{fig:topology} moving $B$ bytes into a
 recipient shard group of $n$ replicas, over links that each carry $R$ bytes per second, so
 that one link moves all of them in $B/R$.
-We consider the data durable once a majority, $\nmaj = (n+1)/2$ replicas, holds it: the leader
-and $\nmaj - 1$ followers.
+The data is durable once a majority of the replicas holds it, which is the leader and the
+$(n-1)/2$ followers closest to it.
 In both topologies the donor leader first writes the data into the recipient leader, which
 takes $B/R$.
 In the layered topology (Fig.~\ref{fig:topo-layered}) the recipient leader then sends the
-data to its followers itself, one copy per follower over a single link, and $\nmaj - 1$ copies must arrive for the data to be durable:
+data to its followers itself, one copy per follower over a single link, so $(n-1)/2$ copies
+must arrive before the data is durable,
 \begin{equation}
-  T_{\mathrm{layered}} = \frac{B}{R} + (\nmaj - 1)\,\frac{B}{R}.
+  T_{\mathrm{layered}} = \frac{B}{R} + \frac{n-1}{2}\,\frac{B}{R}.
   \label{eq:layered}
 \end{equation}
 In the chain (Fig.~\ref{fig:topo-chain}) every replica uploads the data only once, to its
 successor.
-But if a replica waits for all of it before forwarding, the $\nmaj - 1$ hops after
-the leader run one after another, and the chain reaches the majority at the same
-$\nmaj B/R$.
+But if a replica waits for all of it before forwarding, the $(n-1)/2$ hops after the leader
+run one after another, so the chain reaches the majority no sooner than the layered topology
+does.
 At $n=5$ both take $3B/R$.
 With $k=1$ the chain has moved the work from the leader's uplink onto the followers'
 uplinks, but only one link is busy at any moment, so it is no faster.
@@ -42,16 +42,16 @@ leader starts the chain replication of one group while the donor transfers the n
 The $k$ transfers occupy the donor's link for $B/R$ in total, and the data becomes
 durable on a majority when the chain of the last group finishes,
 \begin{equation}
-  T_{\mathrm{chain}}(k) = \frac{B}{R} + (\nmaj - 1)\,\frac{B}{kR}.
+  T_{\mathrm{chain}}(k) = \frac{B}{R} + \frac{n-1}{2}\,\frac{B}{kR}.
   \label{eq:chain}
 \end{equation}
 At $k = 1$ this reduces to Eq.~\eqref{eq:layered}, and it decreases as $k$ increases.
 
 The layered topology benefits much less from splitting.
 Even if the recipient leader forwards each chunk as soon as it arrives, it must still
-send all $B$ bytes to each of the $\nmaj - 1$ followers over the same link.
-The data therefore cannot become durable in less than $(\nmaj - 1)B/R$, which is $2B/R$
-for $n = 5$, regardless of how finely the transfer is split.
+send all $B$ bytes to each of the $(n-1)/2$ followers over the same link.
+The data therefore cannot become durable in less than $\frac{n-1}{2}\frac{B}{R}$, which is
+$2B/R$ for $n = 5$, regardless of how finely the transfer is split.
 
 
 
@@ -67,10 +67,9 @@ lacks the data or lose writes~\cite{albatross}.
 
 The replicated log of a shard group is already a \emph{replication
 path}~\cite{raft,paxos-simple}, a path along which data is made durable on a majority.
-In most systems the migration runs beside that path rather than through
-it~\cite{rocksteady,fulva,remus}.
-The data is moved along a separate \emph{data path} that bypasses the replicated log, and
-any handling of failures is provided by the migration mechanism alone.
+In most systems the migration runs beside that path~\cite{rocksteady,fulva,remus}.
+The data moves along a separate \emph{data path} that bypasses the replicated log, and any
+handling of failures is provided by the migration mechanism alone.
 In other cases failures are not considered at all~\cite{netmigrate}.
 The migration therefore cannot be transactional.
 The log records nothing about what has already moved, so a newly elected leader has no
@@ -81,13 +80,11 @@ If either side crashes it returns ownership to the source and recovers the sourc
 logs of both servers, which is more expensive than a normal recovery.
 
 \OurImplementation{} uses both paths (Fig.~\ref{fig:topology}).
-Its control actions, namely when a transfer starts, when it becomes durable at the
-recipient and when it completes, are entries on the replication path
-(Table~\ref{tab:log-entries}).
-Each transfer is therefore a subtransaction of the migration that a newly elected leader
-resumes from the log and carries forward, while the data itself stays off the log and
-moves along the data path.
-Pairwise migration transactions can be scheduled as a larger distributed transaction using
-a two phase commit protocol~\cite{gray-reuter}.
-
-\OurImplementation{}, aims to achieve both properties (a,b) through the migration protocol described next.
+The data moves along the data path, and the control actions of the migration are entries on
+the replication path, which is what makes a migration transactional.
+\textcolor{blue}{A rebalance of the whole cluster is a set of such pairwise migrations.
+None of them can abort, so they do not need a commit protocol over
+them~\cite{gray-reuter}.
+The coordinator only has to remember the plan and ask a migration that has not finished to
+move on.}
+The next section presents the protocol that achieves both properties.

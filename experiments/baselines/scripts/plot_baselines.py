@@ -214,7 +214,7 @@ for _spec in os.environ.get("MIG_WINDOWS", "").split(","):
 # ever in a figure at a time. They are now side by side -- different testbeds, different
 # steady states -- so they need separate titles.
 TITLE = {"memelastic": "MemElastic", "aqueduct": "AnoSys", "fulva": "Fulva",
-         "aqueduct_ft": "AnoSysFt", "rocksteady": "Rocksteady",
+         "aqueduct_ft": "AnoSysFT", "rocksteady": "Rocksteady",
          "ramcloud": "RAMCloud"}
 SYSTEMS = os.environ.get("SYSTEMS", "memelastic aqueduct_ft rocksteady").split()
 
@@ -319,6 +319,19 @@ def load(system):
         rows = list(csv.DictReader(fh))
     # latency_99_9 is empty for a run that does not report a percentile, and
     # in_migration_window is present only for a run whose logs record the window.
+    # The 2026-12-01 export renames the columns and drops the percentiles: throughput_ops
+    # for current_ops, and a read mean and a write mean in place of latency_median and
+    # latency_99_9. Normalise here so the rest of the script sees the old names.
+    if rows and "throughput_ops" in rows[0]:
+        for r in rows:
+            r["current_ops"] = r["throughput_ops"]
+            r.setdefault("latency_median", r.get("read_mean_us", ""))
+            r.setdefault("latency_write", r.get("write_mean_us", ""))
+            # the 03:10 export adds the tails back, one per operation type
+            if r.get("read_p999_us"):
+                r.setdefault("latency_99_9", r["read_p999_us"])
+            if r.get("write_p999_us"):
+                r.setdefault("latency_99_9_write", r["write_p999_us"])
     tail = [r.get("latency_99_9") for r in rows]
     # The update (write) mean, where the run reports one. The FAST CSVs do not have the
     # column at all and the fault-tolerant import does, so this is how a panel ends up
@@ -443,23 +456,58 @@ if SIM_UNTIL:
                         if SIM_NOISE else [d[key][-1]] + [mu for _ in ts])
         SIM[system] = sim
 
-n = len(SYSTEMS)
+# OVERLAY=1 draws every system into ONE column instead of one column each, keyed by line
+# style. Only use it for systems whose axes are comparable: the two arms of the ablation
+# run on the same store and the same testbed, while Rocksteady sits a decade away in both
+# throughput and latency and has to keep a panel of its own.
+OVERLAY = os.environ.get("OVERLAY") in ("1", "yes")
+OVER_LS = [(0, ()), (0, (3.2, 1.3)), (0, (1, 1.2))]
+# Overlaid, COLOUR keys the system in every row, because that is the comparison the figure
+# is for, and the dash keys the percentile inside the latency row. Keying the system by the
+# dash instead put four near-identical curves in one panel and left the legend drawing
+# black keys over blue and red curves.
+OVER_C = [INK, "#8c8c8c"]   # grayscale: ink and a mid grey
+OVER_TAIL_LS = (0, (1.3, 1.3))
 
-fig, axes = plt.subplots(2, n, figsize=(FIG_W, ROW_IN * 1.55),
-                         sharex=True, sharey="row", constrained_layout=True)
-if n == 1:
-    axes = [[axes[0]], [axes[1]]]
+# STACKSYS=1 turns the grid on its side: the systems run DOWN the figure, each as a
+# throughput panel over a latency panel, instead of across it. One system wide, it fits
+# a single column where the side-by-side form does not.
+STACKSYS = os.environ.get("STACKSYS") in ("1", "yes") and not OVERLAY
+
+n = 1 if OVERLAY else len(SYSTEMS)
+
+if STACKSYS:
+    fig, _rows = plt.subplots(2 * n, 1, figsize=(FIG_W, ROW_IN * 1.55 * n),
+                              sharex=True, constrained_layout=True)
+    axes = [[_rows[2 * i] for i in range(n)], [_rows[2 * i + 1] for i in range(n)]]
+    for _i in range(1, n):
+        axes[0][_i].sharey(axes[0][0])
+        axes[1][_i].sharey(axes[1][0])
+else:
+    fig, axes = plt.subplots(2, n, figsize=(FIG_W, ROW_IN * 1.55),
+                             sharex=True, sharey="row", constrained_layout=True)
+    if n == 1:
+        axes = [[axes[0]], [axes[1]]]
 
 for col, system in enumerate(SYSTEMS):
     d = data[system]
+    _ls = OVER_LS[col % len(OVER_LS)] if OVERLAY else (0, ())
+    _c = OVER_C[col % len(OVER_C)] if OVERLAY else None
+    if OVERLAY:
+        col = 0
     ax_t, ax_l = axes[0][col], axes[1][col]
-    ax_t.plot(d["second"], d["kops"], color=TPUT_C, lw=LW_DATA)
-    ax_l.plot(d["second"], d["median_ms"], color=LAT_C, lw=LW_DATA)
+    ax_t.plot(d["second"], d["kops"], color=_c or TPUT_C, lw=LW_DATA,
+              ls=(0, ()) if OVERLAY else _ls)
+    ax_l.plot(d["second"], d["median_ms"], color=_c or LAT_C, lw=LW_DATA,
+              ls=(0, ()) if OVERLAY else _ls)
     if d["write_ms"] and SHOW_WRITE:
         ax_l.plot(d["second"], d["write_ms"], color=WRITE_C, lw=0.6, marker="o",
                   ms=MS_WRITE, mew=0, zorder=3)
     if SHOW_TAIL and d["tail_ms"]:
-        ax_l.plot(d["second"], d["tail_ms"], color=LAT_C, lw=LW_TAIL, ls=(0, (1, 1.2)))
+        if OVERLAY:
+            ax_l.plot(d["second"], d["tail_ms"], color=_c, lw=LW_DATA, ls=OVER_TAIL_LS)
+        else:
+            ax_l.plot(d["second"], d["tail_ms"], color=LAT_C, lw=LW_TAIL, ls=(0, (1, 1.2)))
     if SHOW_TAIL and SHOW_WRITE and d.get("wtail_ms"):
         ax_l.plot(d["second"], d["wtail_ms"], color=WRITE_C, lw=LW_TAIL,
                   ls=(0, (1, 1.2)))
@@ -483,8 +531,11 @@ for col, system in enumerate(SYSTEMS):
     # letters are drawn here rather than by subcaption, because the three columns are
     # axes of one matplotlib figure and not three LaTeX subfigures -- which also means
     # \ref cannot reach them, and the text has to write "Figure~\ref{fig:baselines}a".
-    ax_t.set_title("(%s) %s" % (chr(ord("a") + col), TITLE.get(system, system)),
-                   fontsize=FS_LABEL, pad=2.5, color=INK)
+    # PANEL_TITLE=none drops the in-figure panel titles, for a figure whose LaTeX
+    # subcaptions already name the system, as the clustered SOTA figure's do.
+    if not OVERLAY and os.environ.get("PANEL_TITLE") != "none":
+        ax_t.set_title("(%s) %s" % (chr(ord("a") + col), TITLE.get(system, system)),
+                       fontsize=FS_LABEL, pad=2.5, color=INK)
     win = MIG_WINDOWS.get(system) or (migration_window(d) if MIG_BAND else None)
     # Where this run ends, if it is shorter than the shared axis. Hatched, not filled and
     # not extrapolated into: there is no measurement past this point.
@@ -493,7 +544,7 @@ for col, system in enumerate(SYSTEMS):
         if NODATA and not SIM.get(system) and ends < XLIM[1]:
             ax.axvspan(ends, XLIM[1], facecolor="none", edgecolor=BAND_EDGE,
                        hatch="///", lw=0, zorder=0, alpha=0.6)
-        if win:
+        if win and not (OVERLAY and system != SYSTEMS[0]):
             # zorder 0 and no edge on the shared side: the band sits under the curves
             ax.axvspan(win[0], win[1], color=BAND, lw=0, zorder=0)
             for x in win:
@@ -526,10 +577,15 @@ elif TPUT_YTICKS:
     axes[0][0].set_ylim(TPUT_YMIN or 0, TPUT_YMAX or max(_khi, max(TPUT_YTICKS)) * 1.12)
 else:
     axes[0][0].set_ylim(TPUT_YMIN or 0, TPUT_YMAX or _khi * 1.12)
-axes[0][0].set_ylabel("YCSB th/put\n(kops/s, scaled)"
-                      if BASELINE_REF and "tput" in BASELINE_AXES
-                      else "YCSB th/put\n(kops/s)",
-                      fontsize=FS_LABEL, color=INK, labelpad=2)
+# YLAB_TPUT/YLAB_LAT override the axis titles. A short row (see ROW_IN) cannot hold the
+# two-line default, because a rotated label runs along the height of the axis.
+_env_ylab = lambda k: (os.environ[k].replace("\\n", "\n") if os.environ.get(k) else None)
+_ylab_t = _env_ylab("YLAB_TPUT") or ("YCSB th/put\n(kops/s, scaled)"
+                                          if BASELINE_REF and "tput" in BASELINE_AXES
+                                          else "YCSB th/put\n(kops/s)")
+# Stacked, every system has a throughput panel of its own, so every one carries the title.
+for _ax in (axes[0] if STACKSYS else axes[0][:1]):
+    _ax.set_ylabel(_ylab_t, fontsize=FS_LABEL, color=INK, labelpad=2)
 
 def _lat_series(d):
     """Every latency series a panel actually draws, so the shared axis covers them."""
@@ -544,10 +600,22 @@ def _lat_series(d):
 _lo = min(min(v) for s in SYSTEMS for v in _lat_series(data[s]))
 _hi = max(max(v) for s in SYSTEMS for v in _lat_series(data[s]))
 axes[1][0].set_yscale("log")
-axes[1][0].set_ylim(_lo * 0.55, _hi * 2.4)
-axes[1][0].set_ylabel("Latency\n(ms, scaled)"
-                      if BASELINE_REF and "lat" in BASELINE_AXES else "Latency\n(ms)",
-                      fontsize=FS_LABEL, color=INK, labelpad=2)
+# LAT_YLIM pins the latency axis, so that figures built one panel at a time still share
+# one scale. Without it each panel picks its own, and a sub-decade range also makes
+# matplotlib label the minor ticks (6x10^0 and friends), which clutters a small panel.
+_latlim = os.environ.get("LAT_YLIM")
+if _latlim:
+    _a, _b = (float(v) for v in _latlim.split(","))
+    axes[1][0].set_ylim(_a, _b)
+    for _ax in axes[1]:
+        _ax.minorticks_off()
+else:
+    axes[1][0].set_ylim(_lo * 0.55, _hi * 2.4)
+_ylab_l = _env_ylab("YLAB_LAT") or ("Latency\n(ms, scaled)"
+                                         if BASELINE_REF and "lat" in BASELINE_AXES
+                                         else "Latency\n(ms)")
+for _ax in (axes[1] if STACKSYS else axes[1][:1]):
+    _ax.set_ylabel(_ylab_l, fontsize=FS_LABEL, color=INK, labelpad=2)
 
 fig.supxlabel("Time (s)", fontsize=FS_LABEL, color=INK)
 
@@ -563,9 +631,16 @@ fig.supxlabel("Time (s)", fontsize=FS_LABEL, color=INK)
 _anywrite = any(data[s]["write_ms"] for s in SYSTEMS)
 _tailsys = [TITLE.get(s, s) for s in SYSTEMS if data[s]["tail_ms"]]
 _anytail = any(data[s_].get("wtail_ms") for s_ in SYSTEMS)
-handles = [Line2D([], [], color=TPUT_C, lw=LW_DATA, label="Throughput"),
-           Line2D([], [], color=LAT_C, lw=LW_DATA, label="Latency")]
-if SHOW_TAIL:
+# Overlaid, the colour keys the metric and the dash keys the system, and the two axis
+# titles already say which row is throughput and which is latency. A "Throughput" key drawn
+# as a black solid line is then indistinguishable from the first system's key, so the metric
+# keys are dropped and the legend names the systems alone.
+if OVERLAY:
+    handles = []
+else:
+    handles = [Line2D([], [], color=TPUT_C, lw=LW_DATA, label="Throughput"),
+               Line2D([], [], color=LAT_C, lw=LW_DATA, label="Latency")]
+if SHOW_TAIL and not OVERLAY:
     handles.append(Line2D([], [], color=LAT_C, lw=LW_TAIL, ls=(0, (1, 1.2)),
                           label="Latency p99.9"))
 if _anywrite and SHOW_WRITE:
@@ -580,6 +655,16 @@ if _anywrite and SHOW_WRITE:
     if SHOW_TAIL and _anytail:
         handles.append(Line2D([], [], color=WRITE_C, lw=LW_TAIL, ls=(0, (1, 1.2)),
                               label="Write p99.9"))
+if OVERLAY:
+    # One key per curve that is actually drawn. A single "p99.9 (dashed)" key in one colour
+    # left the other system's dashed curve unaccounted for.
+    _tails = SHOW_TAIL and any(data[s]["tail_ms"] for s in SYSTEMS)
+    for _i, _s in enumerate(SYSTEMS):
+        _col = OVER_C[_i % len(OVER_C)]
+        handles.append(Line2D([], [], color=_col, lw=LW_DATA, label=TITLE.get(_s, _s)))
+        if _tails:
+            handles.append(Line2D([], [], color=_col, lw=LW_DATA, ls=OVER_TAIL_LS,
+                                  label="%s p99.9" % TITLE.get(_s, _s)))
 if MIG_BAND:
     handles.append(Patch(facecolor=BAND, edgecolor=BAND_EDGE, lw=0.4, label="Migration"))
 if NODATA and not SIM and any(data[s]["second"][-1] < XLIM[1] for s in SYSTEMS):

@@ -24,7 +24,7 @@
         \State \fn{Fetch\_From\_Replica}($R_j$, $G_i$)
       \Else
         \State \fn{Send\_RPC}(donor\_leader, \msg{resend}($G_i$))
-        \State \textbf{wait until} \msg{rdma\_done} of $G_i$ \Comment{timeout: re-request}
+        \State \textbf{wait until} \msg{rdma\_done} of $G_i$ \Comment{timeout: retry}
       \EndIf
       \State $\texttt{TRANSFERRED}[\texttt{self}][G_i] \leftarrow \texttt{true}$
     \EndIf

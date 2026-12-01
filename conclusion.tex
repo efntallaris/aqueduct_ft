@@ -2,13 +2,14 @@
 \label{sec:conclusion}
 
 \OurImplementation{} integrates data migration with the replication protocol.
-The control actions of a migration are entries in the replicated logs of the donor and the
-recipient, while the bulk data stays off the log and moves along a chain of one-sided RDMA
-transfers in which the replication of one group overlaps the transfer of the next.
+The control actions of a migration are entries in the logs of the donor and the recipient.
+The data itself stays off the log.
+It moves along a chain of RDMA transfers whose hops overlap, so replication adds no time to
+the migration.
 
-\OurImplementation{} moves 65GB in 7.09s, and replication leaves that duration unchanged at
-three replicas per shard group.
-The fault tolerance protocol penalizes the common client path by only 10\%.
+\OurImplementation{} moves 65GB in 7.09s at three replicas per shard group.
+The fault tolerance protocol costs at most 11\% of the steady-state throughput, and it is
+the tail of the latency that pays most, about 30\% at the 99.9th percentile.
 Across six crash points every migration completes, recovering within 3.4s and finishing at
 most 3s later than a failure-free run, and most of that delay is failure detection.
 Recovery is forward-only, so a crash repeats at most the group that was in flight.

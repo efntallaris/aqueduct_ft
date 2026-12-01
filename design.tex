@@ -1,35 +1,10 @@
 \section{Migration-aware replication protocol}
 \label{sec:protocol}
 
-\textcolor{blue}{to be done 2 phase commit protocol from coordinator to the ones that are in the transaction}
-
-\OurImplementation{} makes the replication protocol migration aware rather than running a
-migration beside it, and what the protocol commits, and the majority it needs, do not change.
-We add four things to it.
-\textcolor{blue}{TBD: how do we achieve line speeds and no impact on the clients
-performance. TBD: cite aqueduct}
-\emph{A bulk data path outside the log}, along which the donor leader writes the blocks of a
-migration group $G_i$ into the recipient leader with one-sided RDMA and the recipient leader
-passes them down a chain of its replicas, so the replication of one group overlaps the
-transfer of the next (Sections~\ref{sec:migration-phases},~\ref{sec:chain-replication}).
-\emph{Five log entries}, which record when a group starts moving, when its writes change
-hands, when its data is durable and when the group and the migration are done
-(Table~\ref{tab:log-entries}, Section~\ref{sec:migration-state}), and tell the clients when
-to stop reading from both shard groups (Section~\ref{sec:serving-during-migration}).
-\emph{The state of the transfer on the \texttt{AppendEntries} replies}, so the leader counts
-the majority that holds the bulk data as it counts the majority that holds a log entry, with
-no messages of its own (Section~\ref{sec:migration-state}).
-And \emph{migration aware recovery}, in which a newly elected leader resumes the group in
-flight from its own log and rolls it forward, so a crash costs at most one group
-(Section~\ref{sec:failure-handling}).
-The index update is not a log operation either, it overlaps the transfer in the background and
-the leader finishes it before the group commits (Section~\ref{sec:index_updating}).
-We state the failure model next (Section~\ref{sec:fault-model}).
-
 \begin{table}[t]
   \centering
-  \footnotesize
-  \renewcommand{\arraystretch}{1.2}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.05}
   \setlength{\tabcolsep}{4pt}
   \begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}cl@{}}
     \toprule
@@ -46,6 +21,30 @@ We state the failure model next (Section~\ref{sec:fault-model}).
   \label{tab:log-entries}
 \end{table}
 
+In \OurImplementation{} the replication protocol is aware of the migration.
+It still commits the same entries, and still needs the same majority to commit them.
+We add four things to it.
+\emph{(1) A bulk data path outside the log.}
+The donor leader writes the blocks of a migration group $G_i$ into the recipient leader with
+one-sided RDMA, and the recipient leader passes them down a chain of its replicas, so the
+replication of one group overlaps the transfer of the next
+(Sections~\ref{sec:migration-phases} and~\ref{sec:chain-replication}).
+\emph{(2) Five log entries.}
+They record when a group starts moving, when its writes change hands, when its data becomes
+durable, and when the group and the migration are done
+(Table~\ref{tab:log-entries}, Section~\ref{sec:migration-state}).
+They also tell the clients when to stop reading from both shard groups
+(Section~\ref{sec:serving-during-migration}).
+\emph{(3) The state of the transfer on the \texttt{AppendEntries} replies.}
+The leader counts the majority that holds the bulk data as it counts the majority that holds a
+log entry, and sends no messages of its own to do it (Section~\ref{sec:migration-state}).
+\emph{(4) Migration aware recovery.}
+A newly elected leader resumes the group in flight from its own log and rolls it forward, so a
+crash costs at most one group (Section~\ref{sec:failure-handling}).
+The index update is not a log operation either, it overlaps the transfer in the background and
+the leader finishes it before the group commits (Section~\ref{sec:index_updating}).
+We state the failure model next (Section~\ref{sec:fault-model}).
+
 \begin{figure}[t]
   \centering
   \input{illustrations/1.tex}
@@ -58,14 +57,334 @@ We state the failure model next (Section~\ref{sec:fault-model}).
 \label{sec:fault-model}
 
 \OurImplementation{}'s fault-tolerant migration protocol targets in-memory key-value stores.
-We consider a KVS that (i) partitions the key space into logical units such as shards or slots~\cite{karger-consistent-hashing}, (ii) replicates each partition across a set of replicas using a leader-based replication protocol~\cite{raft,paxos-simple,chain-replication} with synchronous writes, and (iii) runs on replicas that fail by crashing (\textcolor{blue}{\emph{fail-stop}}).
+We consider a KVS that splits its key space into slots~\cite{karger-consistent-hashing} and
+replicates each partition of slots with a leader-based
+protocol~\cite{raft,paxos-simple,chain-replication}.
+Writes are synchronous, and replicas fail by crashing.
 
-We call the replicas of a partition a \emph{shard group}. One replica acts as the leader and the others as followers. The leader appends writes and other commands to the group's \emph{replicated log}, and an entry is committed only after it has been durably stored by a majority of the shard group.
+We call the replicas of a partition a shard group. One replica acts as the leader and the others as followers. The leader appends writes and other commands to the group's \emph{replicated log}, and an entry is committed only after it has been durably stored by a majority of the shard group.
 A crashed replica loses its in-memory state, but can rejoin later a shard group as a new member and obtain its state from the other replicas through the replication protocol.
 Failed replicas are eventually detected by the others, e.g., through timeouts or broken connections.
 A shard group of $2f+1$ can survive at most $f$ failures. This ensures that every committed update, and the data that is being migrated, survives on at least one replica.
 
-An elasticity operation involves two shard groups, a \emph{donor} shard group that currently owns the data being migrated, and a \emph{recipient} shard group that will assume ownership.
+An elasticity operation involves two shard groups, a donor shard group that currently owns the data being migrated, and a \emph{recipient} shard group that will assume ownership.
 Migration proceeds concurrently with client requests.
 
-\input{protocol.tex}
+\subsection{Overview}
+\label{sec:migration-protocol}
+\label{sec:log-entries}
+
+A migration moves a set of slots from a donor shard group to a recipient shard group.
+A slot $s_j$ holds the keys that map to it, for example by hashing, together with their
+values.
+The key-value pairs of a slot are stored in blocks that the slot owns in a
+partitioning-aware allocator~\cite{aqueduct}, so moving a slot means moving its blocks.
+
+A coordinator $C$ splits the slots into $k$ migration groups $G_1, \dots, G_k$ and
+instructs the donor leader to move them to the recipient leader.
+These groups are the $k$ chunks of the model of Section~\ref{sec:motivation}, and $k$ is the
+knob of Eq.~\eqref{eq:chain}.
+Splitting the slots is what lets every link of the chain carry a different group at the same
+time.
+
+A migration is one transaction over a donor--recipient pair, with one subtransaction per
+group.
+Both are run by a dedicated migration thread on each leader.
+A group commits when \texttt{TRANSFER\_DURABLE($G_i$)} commits in the recipient's log, and the
+donor records the outcome with \texttt{DONE($G_i$)}.
+The migration itself commits with \texttt{TXN\_MIGRATION\_DONE} in the donor's log, which the
+donor leader appends once every group carries its \texttt{DONE($G_i$)}.
+A newly elected donor leader reads that entry to tell whether a migration is still in flight
+before it resumes any group (Algorithm~\ref{alg:donor-recovery}).
+
+These subtransactions are not nested in the usual sense, because a group never aborts.
+After a crash we repeat the group that was in flight instead of undoing the groups that
+already finished.
+A group also hands its slots over as soon as it commits, so the recipient serves them before
+the migration as a whole commits.
+
+The blocks of a group move in bulk over one-sided RDMA~\cite{Infiniband-spec} and never enter
+the log.
+Only the decisions of the migration that must survive a crash are appended to it.
+Under the fault model of Section~\ref{sec:fault-model}, the protocol ensures that
+(i)~committed writes are never lost,
+(ii)~a read never returns data that is only partially migrated or not yet replicated, and
+(iii)~once a migration starts, it always runs to completion and is never rolled back.
+Properties (i) and (ii) come from Fulva~\cite{fulva}.
+We describe the failure-free path first (Section~\ref{sec:migration-phases}) and then the
+recovery that resumes a migration after a crash (Section~\ref{sec:failure-handling}).
+
+
+
+\iffalse
+\begin{figure*}[t]
+  \centering
+  \input{illustrations/slot_lifecycle.tex}
+  \caption{Lifecycle of the slots of one group $G_i$.
+  Dashed transitions are caused by a replicated-log entry and survive a crash. Solid ones are soft state.
+  \texttt{START($G_i$)} and \texttt{DONE($G_i$)} are in the donor's log, the other entries in the recipient's.
+  \texttt{DONE($G_i$)} follows the commit and only closes the group for recovery.}
+  \label{fig:slot_lifecycle}
+\end{figure*}
+\fi
+
+\subsection{Migration state in the replication protocol}
+\label{sec:migration-state}
+
+A migration is visible to the replication protocol in two forms.
+Its decisions are entries in the log, and the progress of a transfer is soft state that every
+replica reports to its leader.
+
+The progress of each group $G_i$ is recorded by four entries in the donor's and the recipient's replicated logs (Table~\ref{tab:log-entries}).
+A replica knows the status of the migration by applying its log.
+Once \texttt{TRANSFER\_DURABLE($G_i$)} is committed, a majority of the recipient shard group holds the data of $G_i$.
+The recipient leader commits this entry only after a majority of the replicas report that they hold the data~(step~\mstep{5}).
+A newly elected leader that is missing the data of $G_i$ can fetch the data from the shard group it belongs to before serving $G_i$.
+
+Each recipient replica $R_j$ also keeps in-memory flags for the progress of a transfer.
+A local flag $\texttt{TRANSFERRED}[R_j][G_i]$ indicates that $R_j$ holds all blocks of $G_i$.
+One-sided RDMA writes do not notify the replica they write to, so the flag is set by the
+message that follows the data, \texttt{RDMA\_DONE($G_i$)} from the donor leader at the leader
+and \texttt{CHAIN\_DONE($G_i$)} from its predecessor at a follower
+(Section~\ref{sec:chain-replication}, Fig.~\ref{fig:migration_flow}).
+A leader that fetches $G_i$ from a replica sets its flag once the fetch completes.
+Each replica also tracks whether the RDMA link to its successor in the chain has broken and
+whether the transfer to that successor has timed out.
+
+This state reaches the leader without messages of its own.
+Every reply to the leader's \texttt{AppendEntries} messages carries the flag of each $G_i$ and
+the link status, so the leader knows at any time how far the data has travelled down the chain
+and which links it has to repair (Section~\ref{sec:chain-replication}).
+Once $f$ followers have reported that they hold $G_i$, that is once a majority of the shard
+group holds it, the leader commits \texttt{TRANSFER\_DURABLE($G_i$)} and answers
+\texttt{QUERY\_STATE($G_i$)} from its own state, without waiting for the rest of the chain.
+Replication to that majority is therefore synchronous, and the remaining replicas receive the
+data asynchronously from the chain that is still running.
+A newly elected leader knows from its own flag whether it holds the data, and one round of
+\texttt{AppendEntries} tells it the flags of the others.
+
+\subsection{Migration replication protocol}
+\label{sec:migration-phases}
+\label{sec:intra-donor}
+\label{sec:leader-to-leader}
+\label{sec:intra-recipient}
+\label{sec:commit-completion}
+
+Fig.~\ref{fig:migration_flow} shows the migration of one group.
+The donor leader starts it by committing \texttt{START($G_i$)} to the replication log, making the migration intent durable~(step~\mstep{1}).
+It then scans the blocks of the slots of $G_i$ from its slot table and registers them with its RNIC, unless they are already registered out of the migration path (e.g.\ at block allocation, or as part of one memory region that covers the whole address space of the key-value store).
+
+\emph{Leader-to-Leader} phase follows. The donor leader starts by sending \texttt{prepare} rpc to the recipient leader, which allocates the landing buffers for $G_i$, the memory that will hold the migrated blocks, and registers them with the RNIC as Memory Regions (MRs).
+Because the allocation and the registration can take place out of the migration path, the recipient only replies with memory regions that are already registered.
+The recipient leader then commits \texttt{TXN\_START($G_i$)} to the log.
+Once it commits, the leader replies to the donor with the memory regions, namely their addresses, sizes, and access keys (RKeys)~\cite{Infiniband-spec}~(step~\mstep{2}).
+From this point, writes to $G_i$ are directed to the recipient shard group.
+The donor leader finishes the writes to $G_i$ that are already in progress, and writes are stopped on the donor leader for keys belonging to $G_i$.
+The blocks that are about to be transferred become immutable.
+From this point \OurImplementation{} keeps tombstones for deletes.
+Using the memory region pointers and the RKeys, the donor issues one-sided RDMA writes for the blocks of $G_i$ and then sends an \texttt{RDMA\_DONE} RPC to the recipient leader~(step~\mstep{3}).
+
+The \emph{intra-recipient} phase starts upon receiving the \texttt{RDMA\_DONE} RPC.
+The recipient leader starts the chain replication for $G_i$ down the chain of its shard group (Section~\ref{sec:chain-replication}) and at the same time starts executing the index update (Section~\ref{sec:index_updating}).
+When a replica receives $G_i$ from the chain, it forwards $G_i$ to its successor, which is notified through a \texttt{CHAIN\_DONE} RPC~(step~\mstep{4}).
+Once a majority of replicas hold $G_i$ (including the leader) and the leader's index update has finished~(step~\mstep{5}), the leader appends \texttt{TRANSFER\_DURABLE($G_i$)} to the log~(step~\mstep{6}).
+
+Finally, the recipient leader notifies the donor leader that $G_i$ has completed, and the donor leader appends \texttt{DONE($G_i$)} to its log~(step~\mstep{7}).
+When \texttt{TRANSFER\_DURABLE($G_i$)} commits, clients stop double reads for $G_i$ and the recipient shard group alone serves $G_i$.
+From this point it is safe to clean up the data of $G_i$ at the donor shard group, and any new leader in the recipient shard group can find the buffers of $G_i$ on at least a majority of the replicas.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.76\columnwidth}{!}{\input{illustrations/query_state.tex}}
+  \caption{The three states a group $G_i$ can be in at the recipient, and the reply to a \texttt{QUERY\_STATE($G_i$)} to the donor leader.}
+  \label{fig:query_state}
+\end{figure}
+
+\subsection{Index update}
+\label{sec:index_updating}
+
+The KVS keeps a dictionary-like index with pointers to the key-value pairs, which must be updated to point to the new memory locations once the data from the migration arrives.
+\emph{Index Update} runs on background threads and uses fine-grained locking for dictionary accesses, to avoid interference with the threads that serve requests.
+
+Because new writes for $G_i$ go to the recipient leader during the migration, the migrating buffers contain older versions of those keys.
+Index update detects and discards such stale entries, keeping only the most recent values of the keys (by not allowing index update threads to update the index if the key already exists, since that key was modified during the transfer).
+The recipient leader and its replicas also keep tombstones for keys that have been deleted while \texttt{TXN\_START($G_i$)} is active, and the index update skips keys that have a tombstone.
+The tombstones of $G_i$ are removed once the index update for $G_i$ finishes.
+
+\subsection{Serving client requests during migration}
+\label{sec:serving-during-migration}
+
+\OurImplementation{} migrates data without interrupting the clients.
+Reads are served by a leader, as in the underlying replication protocol, and never enter the
+log.
+Once \texttt{TXN\_START($G_i$)} commits (step~\mstep{2}) the writes of $G_i$ are served by the
+recipient leader and committed through its log, and a delete leaves a tombstone so that the
+index update cannot bring the key back (Section~\ref{sec:index_updating}).
+Until \texttt{TRANSFER\_DURABLE($G_i$)} commits the clients read from both leaders, as in
+Fulva~\cite{fulva}, because the recipient may hold the buffers of $G_i$ without having
+indexed them, and once it commits the recipient shard group serves $G_i$ alone.
+
+\subsection{Failure handling}
+\label{sec:failure-handling}
+
+
+During a crash everything is erased from the memory of the node, such as RDMA buffers, replication chains, and the state of transfers.
+Recovery therefore rests on the two kinds of state of Section~\ref{sec:migration-state}.
+The entries committed in the log survive the crash, the soft state of a replica does not, and a
+newly elected leader rebuilds the soft state and the broken chain connections from the live
+replicas.
+
+A crash of the coordinator does not affect a migration that is already under way.
+Once \texttt{START($G_i$)} is committed in the donor's log, the migration is owned by the
+donor leader, which drives every group to completion and appends
+\texttt{TXN\_MIGRATION\_DONE} itself (Algorithm~\ref{alg:donor-recovery}), without any
+further instruction from a coordinator.
+A migration whose \texttt{START} was never committed has not begun, and a new coordinator
+is free to decide again.
+\textcolor{blue}{A rebalance of the whole cluster is a set of pairwise migrations, and the
+same argument covers it.
+The coordinator keeps its plan durable and asks any migration that has not reported
+\texttt{TXN\_MIGRATION\_DONE} to move on.
+Because a migration never aborts, the rebalance needs no commit protocol over the pairs, and
+it finishes as long as every shard group keeps a majority.
+The coordinator still has to order the pairs when the plan has capacity or bandwidth
+constraints, which is a scheduling problem and not a commit problem.}
+The rest of this section therefore considers the crash of a donor or a recipient leader.
+
+
+Aborting would be far more complex, since the state of a slot sits on two shard groups, so a newly elected leader resumes an in-flight group from the last committed entry instead.
+
+\paragraph{Donor recovery.}
+A newly elected donor leader starts from its own log.
+If \texttt{TXN\_MIGRATION\_DONE} is committed, no migration is in flight.
+Otherwise it resumes every group that carries \texttt{START($G_i$)} but no
+\texttt{DONE($G_i$)}, one group at a time.
+To learn the state of the group, the donor leader sends a \texttt{QUERY\_STATE($G_i$)} RPC to the recipient leader.
+The recipient builds the reply from its soft state and its log.
+If the recipient leader has committed \texttt{TRANSFER\_DURABLE($G_i$)} in the log, the \texttt{QUERY\_STATE($G_i$)} reply is \texttt{DURABLE}.
+Otherwise, the reply is \texttt{TRANSFERRED} if the recipient leader holds the data, that is, if its own flag $\texttt{TRANSFERRED}[R_j][G_i]$ is set.
+If it does not, it asks the other replicas, fetches the data from one whose flag is set, and then replies \texttt{TRANSFERRED}.
+If no live replica holds the data, the reply is \texttt{MISSING}.
+The donor commits \texttt{DONE($G_i$)} upon receiving \texttt{DURABLE} as a reply.
+On \texttt{MISSING}, it first transfers the group again, starting from \texttt{prepare}.
+On any reply other than \texttt{DURABLE}, it keeps sending \texttt{QUERY\_STATE($G_i$)} until it receives \texttt{DURABLE}.
+If the replicas holding the data crash after a \texttt{TRANSFERRED} reply, the recipient leader asks for the data again.
+The donor leader can always serve the data of $G_i$ since the index already has it until \texttt{DONE($G_i$)} commits.
+When all groups are completed (\texttt{DONE($G_i$)}), the donor leader appends
+\texttt{TXN\_MIGRATION\_DONE} and the migration is complete.
+
+\paragraph{Recipient recovery.}
+After winning an election, a recipient leader looks for groups whose log holds \texttt{TXN\_START($G_i$)} without \texttt{TRANSFER\_DURABLE($G_i$)}, and resumes each one (Algorithm~\ref{alg:recipient-leader-recovery}).
+A committed \texttt{TRANSFER\_DURABLE($G_i$)} means the group is already complete on the recipient, even if the old leader crashed before telling the donor.
+The new leader does nothing for such a group, since the donor learns the outcome from the reply to the \texttt{QUERY\_STATE($G_i$)} RPC.
+For a group in flight, the leader must have the data.
+If its transferred flag is not set, it fetches the data from a replica whose flag is set.
+If no live replica of the shard group holds $G_i$, the leader asks the donor to send the data again.
+The donor also resends $G_i$ when its own timeout expires.
+This is the usual case when the crash interrupted a transfer, because the followers had not yet received the whole group.
+\textcolor{blue}{The new leader handles one group at a time, and it first makes sure that
+it holds the data of the group.
+It uses its own buffers if it has them, otherwise it fetches the data from a replica that
+has it, and if no replica does it asks the donor to send the group again.
+The donor also resends the group on its own once its timeout expires.
+The leader then builds a chain over the replicas that are missing $G_i$ and starts the chain
+replication and the index update together.
+It commits \texttt{TRANSFER\_DURABLE($G_i$)} once a majority holds the data and its own
+index update is done.}
+If every replica that held the data has crashed, no majority can form until the data arrives again.
+
+
+\paragraph{Index update during recovery of the recipient leader.}
+The index update never decides the value of a key on its own.
+A key-value pair that arrives through the replicated log always dominates the copy that arrives
+in the migrated blocks, in whatever order the two reach the recipient.
+Three rules give this.
+An index update thread installs a key from a block only if the key is absent from the index.
+Applying a log entry, on the other hand, always writes the index, so it overwrites whatever an
+index update thread may have put there already.
+A delete that arrives through the log leaves a tombstone, and an index update thread skips
+every key that carries one.
+The first two rules settle a write in either order, because the index update either finds the
+key and leaves it alone or is overwritten by the log afterwards.
+The third settles a delete.
+The tombstones are synchronised through the log as well, so every replica of the recipient
+shard group holds the same ones, and a newly elected leader finds the tombstones of $G_i$
+already in place.
+
+The crash of a recipient leader does not affect this argument.
+The new leader runs the index update of $G_i$ again from the start, over an index that already
+holds every committed write of $G_i$ and over the tombstones the log has synchronised.
+The replay can therefore only fill in keys that the log never touched.
+It cannot overwrite a value that a client wrote during the migration, and it cannot bring back
+a key that was deleted.
+
+
+\paragraph{Timeouts.}
+Since the only failure signals are timeouts and broken connections (Section~\ref{sec:fault-model}), every wait on another node carries a timeout.
+If no \texttt{DURABLE} follows the donor's \texttt{RDMA\_DONE($G_i$)}, it sends \texttt{QUERY\_STATE($G_i$)} to the recipient leader, finding the new one if the old leader has gone.
+It repeats the query whenever that \texttt{QUERY\_STATE($G_i$)} RPC goes unanswered, or whenever no \texttt{DURABLE} follows a \texttt{TRANSFERRED} reply or a new transfer.
+A newly elected recipient leader gives the replicas one heartbeat interval to report their flags, and counts a silent replica as lacking the data.
+
+
+\iffalse
+Fig.~\ref{fig:recipient_recovery} shows a recipient leader crash: B1 crashes after receiving $G_i$ but before replicating it, so the new leader B2 finds $G_i$ in flight without holding its data, obtains it again from the donor, and completes the migration.
+
+\begin{figure}[t]
+  \centering
+  \input{illustrations/2.tex}
+  \caption{Recovery of group $G_i$ after the recipient leader crashes.
+  (a)~B2 is elected leader.
+  (b)~Its log holds \texttt{TXN\_START($G_i$)} but not \texttt{TRANSFER\_DURABLE($G_i$)}, and B2 lacks the data.
+  (c--d)~The donor resends $G_i$ to B2.
+  (e)~B2 replicates it to B3, reaching a majority.
+  (f)~B2 commits \texttt{TRANSFER\_DURABLE($G_i$)}.
+  (g)~The donor commits \texttt{DONE($G_i$)}.}
+  \label{fig:recipient_recovery}
+\end{figure}
+
+\fi
+
+\subsection{Chain replication}
+\label{sec:chain-replication}
+
+The recipient leader replicates $G_i$ to the rest of the followers in the shard group using chain replication~\cite{chain-replication} over RDMA, while the index update of $G_i$ is executing (Section~\ref{sec:index_updating}).
+Each replica that has received the data forwards it to its successor and signals the forwarding with a \texttt{CHAIN\_DONE} message~(step~\mstep{4}).
+The chain is built before the migration starts, off the migration path, with the replicas in random order.
+The leader writes the data to the first replica in the chain.
+The leader moves a replica that times out to the end of the chain.
+The recipient leader instructs every follower to open RDMA connections and register the landing buffers based on the order of the chain.
+For each migration transaction, we allocate separate buffers and RKeys on every replica, so that a transaction uses the buffers exclusively.
+
+\begin{figure*}[t]
+  \centering
+  \begin{subfigure}[t]{4.56in}
+    \hspace*{1.020in}\begin{minipage}{3.46in}\centering
+      \caption{the phases of all three donor--recipient pairs}\label{fig:healthy-phases}
+    \end{minipage}
+    \par\centering\includegraphics{experiments/crash_recovery/figures/HEALTHY.pdf}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{2.40in}
+    \hspace*{0.162in}\begin{minipage}{2.22in}\centering
+      \caption{what the clients see over the same run}\label{fig:healthy-ycsb}
+    \end{minipage}
+    \par\centering\vspace*{0.154in}\includegraphics{experiments/crash_recovery/figures/healthy_ycsb.pdf}
+  \end{subfigure}
+  \caption{No-fault migration.}
+  \label{fig:healthy}
+\end{figure*}
+
+\paragraph{Chain repair.}
+Each replica in the chain keeps a timeout for its successor.
+The timeout starts when the replica forwards $G_i$ to its successor, and stops when the successor acknowledges holding $G_i$.
+A replica also drops the timeout as soon as it learns that it is no longer the predecessor of that successor, so a repair that is already under way is not triggered a second time.
+If the timeout expires, the replica reports it to the leader in its next reply to the leader's \texttt{AppendEntries} messages.
+The leader then moves the successor to the end of the chain.
+The closest replica ahead of the dead replica that holds $G_i$ forwards the data to the next one in the new chain order.
+If no replica ahead of it holds $G_i$, the leader forwards the data itself.
+Since the buffers of $G_i$ do not change during the transfer, the forwarding replica sends all of $G_i$ again and keeps no record of what it sent before.
+When an RDMA connection to a successor breaks, the replica reports it on its next \texttt{AppendEntries} reply without waiting for the transfer timeout.
+The leader discards the broken link and reconnects the reporting node to the one that follows the skipped replica.
+The skipped node is appended at the end of the chain.
+When a crashed replica rejoins, it reports a cleared flag and the leader adds it at the end of the chain.
+
+Because the leader counts a replica as holding $G_i$ only when that replica reports it through \texttt{AppendEntries}, a timeout can never commit \texttt{TRANSFER\_DURABLE($G_i$)} early.

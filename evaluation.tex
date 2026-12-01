@@ -1,61 +1,9 @@
 \section{Evaluation}
 \label{sec:evaluation}
 
-
-We evaluate \OurImplementation{} migration protocol, by triggering elasticity of a running Redis cluster while YCSB~\cite{ycsb} client workload is running at the same time.
-We try to answer the following research questions.
-\begin{itemize}
-\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
-  \item \textbf{RQ1:} What \OurImplementation{} costs the clients, with and without faults
-  (Sections~\ref{sec:eval-healthy} and~\ref{sec:eval-scaleout}).
-  \item \textbf{RQ2:} What fault tolerance costs in steady state (Section~\ref{sec:eval-sota}).
-  \item \textbf{RQ3:} How \OurImplementation{} compares with the state of the art
-  (Section~\ref{sec:eval-rocksteady}).
-  \item \textbf{RQ4:} What dominates recovery after a crash (Section~\ref{sec:eval-scaleout}).
-  \item \textbf{RQ5:} What a wider recipient shard group costs (Section~\ref{sec:eval-replicas}).
-\end{itemize}
-
-\paragraph{Setup.}
-\label{sec:eval-setup}
-We report two configurations of our prototype.
-\OurImplementation{} is the system of Section~\ref{sec:protocol}, with three replicas per
-shard group and the migration committed through the replicated log.
-\OurAblation{} is the same store with replication switched off, one replica per shard
-group, which is how migration is measured when it does not carry fault tolerance.
-The pair therefore isolates what fault tolerance costs.
-The testbed is 12 CloudLab~\cite{cloudlab} c6620 nodes, ten running the store and two driving the workload.
-Each node has a 28-core Intel Xeon Gold 5512U at 2.1GHz and 128GB of memory, and the migration runs with RDMA over a 100Gbit link, on the node's Intel E810-C NIC.
-The Redis Cluster~\cite{redisclusterconfig} initially starts with 3 shard groups of 3 replicas each, and scales to 6 shard groups after the elasticity action. Three donor shard groups hand 2730 slots each to three recipient shard groups. The block size is 2MB per block. The overall dataset size is \added{130GB, of which the 8190 migrated slots hold 65GB}.
-\added{Every key-value pair is 1KB, so the dataset holds 127.0 million pairs and the migrated slots hold 63.5 million of them.}
-The migration between each pair is split into $k = 4$ groups, $G_1$ to $G_4$, of 682 slots each except $G_4$, which takes the remaining 684, \added{and each group holds 5.4GB of the dataset}.
-\added{We chose $k = 4$ experimentally, as the value at which the index update and the
-chain replication overlap the transfer of the next group best. At this size the three
-lanes take 0.51s each (Figure~\ref{fig:healthy}a), so each one is just short
-enough to be hidden under the transfer that follows it.}
-
-We use two YCSB Clients to generate workloads while the migration is running.
-We use a Zipfian distribution with the YCSB-A (50\% reads/50\% writes) and YCSB-B
-(95\% reads/5\% writes) workloads, because this is the pattern in production key-value
-stores~\cite{atikoglu-kv-workload,yang-twitter-cache}.
-We use YCSB-A for the failure-free and the fault-injection experiments, because an update
-waits for a majority of the shard group while a read is served by the leader alone, so the
-even mix is where the cost of replication is most visible in the latency.
-The cost of fault tolerance and the comparison with the state of the art run both mixes,
-with YCSB-B as the read-heavy end of the range.
-Every experiment is repeated five times, and every number we report is the median
-across the five runs.
-We evaluate five cases.
-In the failure-free case the migration runs to completion with no node killed (Section~\ref{sec:eval-healthy}).
-In the second we measure what fault tolerance costs by running the same migration with and
-without replication (Section~\ref{sec:eval-sota}), and in the third we compare
-\OurImplementation{} with the state of the art (Section~\ref{sec:eval-rocksteady}).
-In the fault-injection cases we inject crashes throughout the migration, and we measure how the cluster recovers and what the fault costs the migrations (Section~\ref{sec:eval-scaleout}).
-In the last case we widen the recipient shard group from 3 replicas to 5, and we measure what the wider group costs the migration (Section~\ref{sec:eval-replicas}).
-Table~\ref{tab:scenarios} lists the six scenarios.
-
-\begin{table}[tb]
-  \centering\small
-  \setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.22}
+\begin{table}[!t]
+  \centering\scriptsize
+  \setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.05}
   \begin{tabular}{@{}l l r@{}}
     \toprule
     Scen. & Fault injected mid-migration & Migr. (s) \\
@@ -73,27 +21,84 @@ Table~\ref{tab:scenarios} lists the six scenarios.
   \label{tab:scenarios}
 \end{table}
 
+
+We evaluate \OurImplementation{} migration protocol, by triggering elasticity of a running Redis cluster while YCSB~\cite{ycsb} client workload is running at the same time.
+We try to answer the following research questions.
+\begin{itemize}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
+  \item \textbf{RQ1:} What a migration costs the clients when no node fails
+  (Section~\ref{sec:eval-healthy}).
+  \item \textbf{RQ2:} What fault tolerance costs in steady state (Section~\ref{sec:eval-sota}).
+  \item \textbf{RQ3:} How \OurImplementation{} compares with the state of the art
+  (Section~\ref{sec:eval-rocksteady}).
+  \item \textbf{RQ4:} Whether a migration still completes when nodes crash, and what
+  dominates its recovery (Section~\ref{sec:eval-scaleout}).
+  \item \textbf{RQ5:} What a wider recipient shard group costs (Section~\ref{sec:eval-replicas}).
+\end{itemize}
+
+\paragraph{Setup.}
+\label{sec:eval-setup}
+We report two configurations of our prototype.
+\OurImplementation{} is the system of Section~\ref{sec:protocol}, with three replicas per
+shard group and the migration committed through the replicated log.
+\OurAblation{} is the same store with replication switched off, one replica per shard
+group, which is how migration is measured when it does not carry fault tolerance.
+The pair therefore isolates what fault tolerance costs.
+The testbed is 12 CloudLab~\cite{cloudlab} c6620 nodes, ten running the store and two driving the workload.
+Each node has a 28-core Intel Xeon Gold 5512U at 2.1GHz and 128GB of memory, and the migration runs with RDMA over a 100Gbit link, on the node's Intel E810-C NIC.
+The Redis Cluster~\cite{redisclusterconfig} initially starts with 3 shard groups of 3 replicas each, and scales to 6 shard groups after the elasticity action. Three donor shard groups hand 2730 slots each to three recipient shard groups. The block size is 2MB per block. The overall dataset size is 130GB, of which the 8190 migrated slots hold 65GB.
+Every key-value pair is 1KB, so the dataset holds 127.0 million pairs and the migrated slots hold 63.5 million of them.
+The migration between each pair is split into $k = 4$ groups, $G_1$ to $G_4$, of 682 slots each except $G_4$, which takes the remaining 684, and each group holds 5.4GB of the dataset.
+We chose $k = 4$ experimentally, as the value at which the index update and the
+chain replication overlap the transfer of the next group best. At this size the three
+lanes take 0.51s each (Figure~\ref{fig:healthy}a), so each one is just short
+enough to be hidden under the transfer that follows it.
+
+We use two YCSB Clients to generate workloads while the migration is running.
+We use a Zipfian distribution with the YCSB-A (50\% reads/50\% writes) and YCSB-B
+(95\% reads/5\% writes) workloads, because this is the pattern in production key-value
+stores~\cite{atikoglu-kv-workload,yang-twitter-cache}.
+We use YCSB-A for the failure-free and the fault-injection experiments, because an update
+waits for a majority of the shard group while a read is served by the leader alone, so the
+YCSB-A (50/50) is where the cost of replication is most visible in the latency.
+The cost of fault tolerance and the comparison with the state of the art run both mixes,
+with YCSB-B (95/5) as the other end of the range.
+Every experiment is repeated five times, and every number we report is the median
+across the five runs.
+The no-fault migration of Section~\ref{sec:eval-healthy} comes from the fault-injection
+suite.
+Sections~\ref{sec:eval-sota} and~\ref{sec:eval-rocksteady} are separate runs of the same
+configuration.
+We evaluate five cases.
+In the failure-free case the migration runs to completion with no node killed (Section~\ref{sec:eval-healthy}).
+In the second we measure what fault tolerance costs by running the same migration with and
+without replication (Section~\ref{sec:eval-sota}), and in the third we compare
+\OurImplementation{} with the state of the art (Section~\ref{sec:eval-rocksteady}).
+In the fault-injection cases we inject crashes throughout the migration, and we measure how the cluster recovers and what the fault costs the migrations (Section~\ref{sec:eval-scaleout}).
+In the last case we widen the recipient shard group from 3 replicas to 5, and we measure what the wider group costs the migration (Section~\ref{sec:eval-replicas}).
+Table~\ref{tab:scenarios} lists the six scenarios.
+
 \subsection{Migration with no faults}
 
-\begin{figure*}[tb]
+\begin{figure}[tb]
   \centering
-  \includegraphics{experiments/baselines/figures/baselines_legend.pdf}\\[1pt]
-  \begin{subfigure}[t]{0.49\textwidth}
+  \includegraphics{experiments/baselines/figures/ablation_legend.pdf}\\[1pt]
+  \begin{subfigure}[t]{1.62in}
     \centering
-    \includegraphics{experiments/baselines/figures/baselines.pdf}
-    \caption{YCSB-B (95\% reads/5\% writes)}
-    \label{fig:baselines}
+    \includegraphics{experiments/baselines/figures/ablation_955.pdf}
+    \caption{YCSB-B (95/5)}
+    \label{fig:abl-955}
   \end{subfigure}\hfill
-  \begin{subfigure}[t]{0.49\textwidth}
+  \begin{subfigure}[t]{1.62in}
     \centering
-    \includegraphics{experiments/baselines/figures/baselines_5050.pdf}
-    \caption{YCSB-A (50\% reads/50\% writes)}
-    \label{fig:baselines5050}
+    \includegraphics{experiments/baselines/figures/ablation_5050.pdf}
+    \caption{YCSB-A (50/50)}
+    \label{fig:abl-5050}
   \end{subfigure}
-  \caption{YCSB performance of \OurAblation{}, \OurImplementation{} and
-  Rocksteady~\cite{rocksteady}.}
-  \label{fig:baselines-both}
-\end{figure*}
+  \caption{What fault tolerance costs. \OurAblation{} and \OurImplementation{} are the same
+  store with and without replication.}
+  \label{fig:ablation}
+\end{figure}
 \label{sec:eval-healthy}
 
 Figure~\ref{fig:healthy} shows a migration with no fault.
@@ -109,16 +114,16 @@ The F1$\rightarrow$F2 path, which is 0.54s, is out of the majority and runs out 
 The three donors start migrations sequentially.
 Donor A with groups $A_1$ to $A_4$ took 2.26s, donor B with groups $B_1$ to $B_4$ took 2.26s, and donor C with groups $C_1$ to $C_4$ took 2.42s.
 Overall 7.09s to migrate 65GB of data.
-The twelve group copies account for 6.07s of that window, so the data crosses the link
-at 85.7Gb/s while a transfer is in flight.
-The migration runs at 86\% of the available link bandwidth while the cluster is
-still serving clients.
+The twelve group copies take 6.07s of these 7.09s.
+While a transfer is running the data moves at 85.7Gb/s, which is 86\% of the link, and the
+cluster still serves clients.
 
 Figure~\ref{fig:healthy}b shows the throughput and the latency of YCSB under YCSB-A.
 The x axis shows the time of the run and the y axis shows the throughput in Kops/s and the
 latency in ms.
-Before the migration the throughput is 159.0Kops/s and the mean read latency is 5.0ms.
-After the migration with six shards the throughput is 284.1Kops/s, a scale-out factor of
+Before the migration the throughput is 158.6Kops/s and the mean read latency is 5.0ms.
+During the migration the throughput does not drop below its pre-migration level.
+After the migration with six shards the throughput is 284.4Kops/s, a scale-out factor of
 1.79$\times$, and the mean read latency falls to 2.8ms.
 With three replicas per shard group, \OurImplementation{} moves 65GB in 7.09s at near
 line rate, with no impact on the client observed performance, while fault tolerance is
@@ -130,62 +135,70 @@ maintained throughout the migration.
 \definecolor{cgRed}{HTML}{C0392B}%
 \captionsetup[subfigure]{skip=1pt}
 
+\begin{figure}[t]
+  \centering
+  \includegraphics{experiments/baselines/figures/sota_legend.pdf}\\[1pt]
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/sota_ft.pdf}
+    \caption{\OurImplementation{}, YCSB-B}
+    \label{fig:sota-ft-b}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/sota_rs.pdf}
+    \caption{Rocksteady, YCSB-B}
+    \label{fig:sota-rs-b}
+  \end{subfigure}\\[4pt]
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/sota_ft_a.pdf}
+    \caption{\OurImplementation{}, YCSB-A}
+    \label{fig:sota-ft-a}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/sota_rs_a.pdf}
+    \caption{Rocksteady, YCSB-A}
+    \label{fig:sota-rs-a}
+  \end{subfigure}
+  \caption{\OurImplementation{} against Rocksteady~\cite{rocksteady}, the state of the art,
+  on both workloads.}
+  \label{fig:sota}
+\end{figure}
+
 \subsection{The cost of fault tolerance}
 \label{sec:eval-sota}
 
-Figure~\ref{fig:baselines-both} shows \OurAblation{}, \OurImplementation{}
-and Rocksteady~\cite{rocksteady} under YCSB-A (Fig.~\ref{fig:baselines5050}) and YCSB-B
-(Fig.~\ref{fig:baselines}).
-The figure carries two comparisons of different kinds.
-\OurAblation{} against \OurImplementation{} is the same store on the same
-testbed with and without replication, so it isolates what fault tolerance costs, and this
-section reads it that way.
-Rocksteady~\cite{rocksteady} is a different system on a different store, and
-Section~\ref{sec:eval-rocksteady} compares against it.
-The y axis shows the YCSB throughput in Kops/s and the latency in ms, and the x axis shows
-the time of the run.
-Only the Rocksteady~\cite{rocksteady} panel carries a 99.9th percentile, drawn as a dotted line in the same
-colour, because the clients of our own runs report a per-second mean and
-no percentile.
-Latencies are plotted on a logarithmic scale.
-The absolute performance, both throughput and latency, differs between the panels.
-This difference comes from the underlying stores, Rocksteady~\cite{rocksteady} being a RAMCloud~\cite{ramcloud}
-implementation and ours a Redis one, and not from the migration protocol.
-We therefore compare the relative drops and increases against each system's own
-pre-migration level, together with the duration of the migration.
+Figure~\ref{fig:ablation} shows \OurAblation{} and \OurImplementation{} under YCSB-B
+(Fig.~\ref{fig:abl-955}) and YCSB-A (Fig.~\ref{fig:abl-5050}).
+The two arms are the same store on the same testbed with and without replication, so the
+pair isolates what fault tolerance costs.
+Each panel shows the throughput above and the median and the 99.9th percentile of the
+latency below, and the shaded band is the migration window that the run logs, 20s to 27s in
+all four runs.
 
-Before the migration the two systems achieve 214.6Kops/s (\OurAblation{}) and
-193.7Kops/s (\OurImplementation{}) on YCSB-B, and 176.5Kops/s against 159.1Kops/s on
+\textcolor{blue}{Before the migration the two systems achieve 233.4Kops/s (\OurAblation{})
+and 233.8Kops/s (\OurImplementation{}) on YCSB-B, and 174.1Kops/s against 159.0Kops/s on
 YCSB-A.
-After the scale-out they achieve 393.6Kops/s against 352.3Kops/s on YCSB-B, and
-316.0Kops/s against 283.3Kops/s on YCSB-A.
-Replication therefore costs 9.8\% of the throughput on YCSB-B and 9.9\% on YCSB-A before
-the migration, and 10.5\% and 10.4\% after the scale-out.
-The cost is the same on the two mixes, although YCSB-B issues 5\% writes and YCSB-A 50\%.
-Only a write enters the replicated log, since a read is served by the leader of the shard
-group and never reaches it, so a mix of 5\% writes paying as much as a mix of 50\% says
-that what replication costs here is not the majority wait on the critical path of a write.
-It is the work the leader does to maintain the group, appending to the log and keeping its
-followers up to date, and that work takes CPU from every request the leader serves.
+After the scale-out they achieve 457.1Kops/s against 428.0Kops/s on YCSB-B, and 320.0Kops/s
+against 284.7Kops/s on YCSB-A.
+On YCSB-A replication costs 8.7\% of the throughput before the migration and 11.0\% after it.
+On YCSB-B it costs 6.4\% after the migration, and before it the two arms are 0.2\% apart,
+which is inside the variation of the runs themselves.
+The scale-out factor is 1.96$\times$ against 1.83$\times$ on YCSB-B and 1.84$\times$ against
+1.79$\times$ on YCSB-A, so replication costs little of the scale-out itself.}
 
-The latency says the same thing.
-Replication raises the mean read latency and the mean write latency by a similar margin.
-On YCSB-B the mean read rises from 3.71ms to 4.15ms before the migration and from 2.02ms
-to 2.26ms after the scale-out, while the mean write rises from 3.83ms to 4.28ms and from
-2.10ms to 2.34ms.
-On YCSB-A the mean read rises from 4.46ms to 4.96ms and from 2.50ms to 2.78ms, and the
-mean write from 4.58ms to 5.10ms and from 2.55ms to 2.85ms.
-The increase ranges from 11.3\% to 11.8\% over the eight measurements, and a read pays it
-as much as a write.
+\textcolor{blue}{The latency follows the throughput.
+The median and the 99th percentile move by at most 8\% on either mix, while the 99.9th
+percentile rises by 27.2\% on YCSB-B and 29.5\% on YCSB-A.}
 
-Replication does not affect the migration duration at three replicas per shard group.
-The migration window spans 7s in all four runs.
-Measured against each run's own pre-migration mean, neither run on YCSB-B dips inside that
-window at all, and on YCSB-A both dip by 4.2\%.
-Replication costs little of the scale-out itself.
-After the migration the throughput increases by 1.83$\times$ for \OurAblation{} and
-1.82$\times$ for \OurImplementation{} on YCSB-B, and by 1.79$\times$ and
-1.78$\times$ respectively on YCSB-A.
+\textcolor{blue}{Replication does not affect the migration duration at three replicas per
+shard group.
+The runs log the migration window, and it is 20s to 27s in all four.
+On YCSB-B the worst second of either arm stays inside the run's own variation, 2.5Kops/s
+and 3.7Kops/s of standard deviation before the migration.}
+
 This follows from the structure of the protocol.
 A migration group becomes durable once a majority of the recipient shard group holds it,
 which at three replicas is a single chain hop and takes 0.51s per group, while the donor
@@ -260,24 +273,38 @@ Section~\ref{sec:eval-replicas} shows how a wider recipient group lengthens the 
 \subsection{Comparison with the state of the art}
 \label{sec:eval-rocksteady}
 
-Rocksteady~\cite{rocksteady} is the fastest live migration reported for an in-memory
-key-value store, and the closest system to \OurImplementation{}.
+Rocksteady~\cite{rocksteady} is the state of the art in live migration for in-memory
+key-value stores, and the closest system to \OurImplementation{}.
+Figure~\ref{fig:sota} puts the two side by side on both workloads.
+\textcolor{blue}{We do not compare with Fulva~\cite{fulva}, because it does not handle a crash
+during a migration.}
+Rocksteady is a different system on a different store, a RAMCloud~\cite{ramcloud}
+implementation against our Redis one, so the absolute throughput and latency of the two
+panels differ for reasons that have nothing to do with the migration protocol.
+The two also differ in what they replicate.
+RAMCloud keeps one copy of an object in memory and three copies on the secondary storage of
+its backups~\cite{ramcloud,rumble-log-memory}, so Rocksteady migrates into a destination that
+has no online replicas to feed, and the migrated records reach the backups only after the
+transfer has finished.
+\OurImplementation{} runs with three replicas per shard group, all in memory and all on the
+path of the migration.
+We therefore compare the relative drops and increases against each system's own
+pre-migration level, together with the duration of the migration.
 The two systems differ in how deep and how long the degraded window is.
-On YCSB-B \OurImplementation{} does not drop below its pre-migration throughput at any
-second of the migration, while Rocksteady~\cite{rocksteady} drops from 451.5 to 124.8Kops/s, which is 72\% of
-its throughput, and stays below its pre-migration level for 82s.
-On YCSB-A \OurImplementation{} loses 4.2\% at its worst second, while Rocksteady~\cite{rocksteady} drops from
-231.5 to 144.0Kops/s, which is 38\%, and stays below its pre-migration level for 32s.
-Rocksteady~\cite{rocksteady} does recover to a higher plateau than it started from, 750.5Kops/s on YCSB-B and
-450.5Kops/s on YCSB-A, and its tail follows its throughput: on YCSB-B the median read rises
-from 22.6$\mu$s before the migration to 44.6$\mu$s at its worst second inside the window,
-and the 99.9th percentile from 64.0$\mu$s to 254.7$\mu$s.
+On YCSB-B Rocksteady drops from 451.5 to 137.6Kops/s, which is 70\% of its throughput, and
+stays below its pre-migration level for 81s, while \OurImplementation{} holds its
+pre-migration throughput throughout the migration.
+On YCSB-A it drops from 231.5 to 72.4Kops/s, which is 69\%, and stays below for 80s.
+Rocksteady does recover to a higher plateau than it started from, 750.1Kops/s, and its tail
+follows its throughput: the median read rises from 22.6$\mu$s before the migration to
+49.0$\mu$s at its worst second inside the window, and the 99.9th percentile from
+64.0$\mu$s to 263.0$\mu$s.
 This difference follows from how each protocol moves the data.
-Rocksteady~\cite{rocksteady} transfers ownership to the destination at the start and pulls records on demand,
+Rocksteady transfers ownership to the destination at the start and pulls records on demand,
 so the clients see a partly migrated store for the whole migration.
 \OurImplementation{} moves one group at a time and makes it durable before it hands
 ownership over, which bounds what the clients see to the 7s that the twelve groups take.
-Rocksteady~\cite{rocksteady}'s degraded window is therefore measured in tens of seconds and
+Rocksteady's degraded window is therefore measured in tens of seconds and
 \OurImplementation{}'s in seconds.
 
 \begin{figure*}[t]
@@ -295,7 +322,8 @@ Figure~\ref{fig:grid6} shows the throughput and latency of the YCSB clients.
 The dashed lines are the time that the crash was injected.
 Mean read spikes to 50ms at worst throughout the crash (Figure~\ref{fig:grid6}), and recovers back to below 5ms.
 The drop in throughput and the spike in latencies do not mean that the whole cluster is becoming unavailable.
-Only the slots of the crashed leader are unserved, and the YCSB threads that do requests for keys that are unavailable are stuck there.
+Only the slots of the crashed leader are unavailable, and the YCSB threads that ask for
+those keys wait until the new leader serves them.
 The keys outside the crashed shard group are served again within 0.28s in every scenario.
 Table~\ref{tab:scenarios} also reports the migration duration of each scenario.
 The migration takes 9.04s to 10.09s, while the no-fault run takes 7.09s, so a crash
@@ -346,8 +374,7 @@ A majority therefore holds $G_1$ and $G_2$, and the elected leader already has t
 neither group needs a transfer, from a replica or from the donor leader.
 $G_3$ was still being copied when the leader died, so the donor resends it, and it is
 durable 2.37s after the crash.
-Once \texttt{TRANSFER\_DURABLE($G_i$)} is committed, that group needs no data movement
-during recovery.
+Once a group is durable, recovery moves no data for it.
 
 \noindent\emph{S6, data on F1.}
 The group had reached F1 but not F2 of the shard group, and F1 is the replica that wins the election.
@@ -375,9 +402,6 @@ lost. Every run completes, the protocol recovers within 3.4s of the crash, and t
 migration finishes at most 3s later than the failure-free one. Recovery is forward-only,
 so a crash delays the migration and at most repeats the group that was in flight, while
 the groups that have already completed are not transferred again.
-\textcolor{blue}{prepei na po oti ta kleidia pou eginan migrate einai ta correct kleidia?
-auto to checker pou eixame ftiaksei me ton Antoni}
-
 \subsection{The cost of a wider recipient shard group}
 \label{sec:eval-replicas}
 

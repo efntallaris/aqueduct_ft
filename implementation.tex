@@ -2,7 +2,9 @@
 \label{sec:implementation}
 
 We implemented \OurImplementation{} as a fork of Redis
-8.6.2~\cite{redis}. Redis Cluster provides the
+8.6.2~\cite{redis}.
+\textcolor{blue}{It is built on the migration framework of~\cite{aqueduct}, which provides
+the partitioning-aware allocator and the one-sided RDMA transfer path.} Redis Cluster provides the
 slot-based partitioning, and the replicated log of each shard group is the RedisRaft
 module~\cite{redisraft}. The migration protocol is about
 4k lines of code.

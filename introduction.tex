@@ -7,7 +7,8 @@ In key-value stores, workloads change fast, and during load spikes the capacity 
 store must rapidly increase~\cite{incremental-elasticity}.
 Increasing the capacity means adding new nodes, and adding nodes only helps once part of
 the data has moved onto them.
-Shards of the key space are therefore redistributed across nodes in an online manner,
+Shards of the key space, the \emph{slots}, are therefore redistributed across nodes in an
+online manner,
 while the store keeps serving clients~\cite{slicer,shard-manager,akkio}.
 A cluster reacts to such spikes by moving data rapidly.
 Recent work has addressed the duration of a migration and the performance that clients
@@ -16,9 +17,9 @@ These works, however, do not address replication.
 
 In production, every shard is
 replicated~\cite{dynamodb,dynamodb-atc22,cassandra-paper,bigtable,scaling-memcache}.
-A common arrangement is for each shard to be held by a \emph{shard group}, a set of
-replicas kept consistent by a leader-based protocol such as Raft~\cite{raft,paxos-simple},
-which provides both durability and availability~\cite{dynamodb-atc22}.
+A common arrangement is for each shard to be held by a \emph{shard group}, a set of replicas
+kept consistent by a leader-based protocol such as Raft~\cite{raft,paxos-simple}, which
+provides durability and availability~\cite{dynamodb-atc22}.
 Where replication is present, it sits underneath the migration rather than carrying
 it~\cite{rocksteady,fulva,slacker,remus,squall}.
 Two problems follow from that.
@@ -39,11 +40,10 @@ durable~\cite{rocksteady,remus,squall}.
 In this paper we present \OurImplementation{}, a distributed KVS in which data migration
 and replication form one integrated protocol rather than two mechanisms layered one on top
 of the other.
-Bulk data moves from the donor shard group to the recipient shard group through a variant
-of chain replication~\cite{chain-replication} that pipelines bulk
-RDMA~\cite{Infiniband-spec,lite-rdma,kvdirect} transfers across the replicas of the recipient: the slots
-being moved are split into \emph{migration groups}, and the replication of one migration
-group overlaps the transfer of the next instead of following it.
+The data moves from the donor shard group to the recipient shard group with a variant of
+chain replication~\cite{chain-replication} over RDMA~\cite{Infiniband-spec,lite-rdma,kvdirect}.
+We split the slots into \emph{migration groups}, and the replication of one group runs at the
+same time as the transfer of the next.
 The control actions of a migration (when a migration group starts moving, when its data
 has become durable, and when ownership changes hands) are appended to the replicated log
 and therefore follow the standard replication protocol.
@@ -63,7 +63,7 @@ and therefore follow the standard replication protocol.
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.26\textwidth}
     \centering\topoplot
-    \caption{time to reach a majority against $k$, by the model}
+    \caption{time to a majority (model)}
     \label{fig:topo-model}
   \end{subfigure}
   \par\vspace{4pt}\topolegend
@@ -84,14 +84,15 @@ shard groups themselves.
 
 In our experiments \OurImplementation{} moves 65GB in 7.09s while the clients keep running,
 and replication leaves that duration unchanged at three replicas.
-The state-of-the-art Rocksteady~\cite{rocksteady} loses 72\% of its throughput and spends
-82s below its pre-migration level on the read-heavy workload, while \OurImplementation{}
+The state-of-the-art Rocksteady~\cite{rocksteady} loses 70\% of its throughput and spends
+81s below its pre-migration level on YCSB-B (95/5), while \OurImplementation{}
 never falls below its pre-migration throughput on that workload.
 Under six crash scenarios injected during a migration, every migration still runs to
 completion, recovering in less than 3.4s and finishing at most 3s later than a failure-free
 one.
-\textcolor{blue}{Fault tolerance costs 9.8\% of steady-state throughput under a read-heavy
-workload and 9.9\% under an even one.}
+Fault tolerance costs roughly 9\% to 11\% of the steady-state throughput under YCSB-A (50/50) and
+at most 6\% under YCSB-B (95/5), and it raises the 99.9th percentile of the latency by
+about 30\%.
 
 In summary, our contributions in this paper are :
 \begin{itemize}

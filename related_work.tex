@@ -2,59 +2,54 @@
 \label{sec:related}
 
 {\color{blue}
-\noindent\textbf{Live migration in key-value stores.}
-Existing migration protocols differ in when ownership of the migrated data is transferred
-to the destination, and this determines what the clients observe during the migration.
-We group them into three categories.
+\noindent\textbf{What protects the data while it moves.}
+A migration leaves the source before the destination owns it, and systems differ in what
+keeps that data safe in between.
+RAMCloud~\cite{ramcloud} keeps no online replicas.
+It writes its data to backups on disk through a log-structured
+memory~\cite{rumble-log-memory} and recovers a crashed master in one to two seconds, so its
+migration never meets a replication protocol.
+Rocksteady~\cite{rocksteady} is built on RAMCloud and copies the migrated records to the
+backups only after the transfer has finished, because making each record durable during the
+transfer would slow the migration down.
+Until then the migrated data is not covered by the durability mechanism.
+Fulva~\cite{fulva} changes the client protocol and not the mechanism that makes the data
+durable, and it does not consider a crash during the migration.
 
-\emph{Source-driven} protocols keep ownership at the source until the migration completes,
-and all reads and writes are served there.
-Records that have already been copied and are then updated must be copied again, so the
-migration ends with a short downtime while these deltas are drained.
-RAMCloud~\cite{ramcloud} falls into this category.
-RAMCloud does not keep online replicas: durability is provided by backups on secondary
-storage written through its log-structured memory~\cite{rumble-log-memory}, and
-availability by recovering a crashed master in one to two seconds.
-Its migration therefore does not interact with a replication protocol at all.
-
-\emph{Destination-driven} protocols transfer ownership at the beginning of the migration.
-This avoids the downtime, but the destination has to serve requests for records that it has
-not yet received, which increases latency for the duration of the migration.
-Rocksteady~\cite{rocksteady} mitigates this with a priority-pull mechanism, in which the
-destination fetches hot records from the source on demand.
-Rocksteady~\cite{rocksteady} also defers the re-replication of the migrated records until after the transfer
-has finished, since making each record durable during the transfer would reduce migration
-throughput.
-Consequently, the migrated data is not covered by the durability mechanism while the
-migration is in progress.
-
-\emph{Hybrid} protocols also transfer ownership at the beginning, but involve the clients
-in the migration.
-Fulva~\cite{fulva} forwards writes to the destination and lets clients read from both the
-source and the destination, resolving conflicts on the client side, which removes the
-downtime completely.
-Fulva is built on RAMCloud and modifies the client protocol rather than the mechanism that
-makes the migrated data durable.
+\noindent\textbf{Moving a shard between replicated groups.}
+CockroachDB~\cite{cockroachdb} and TiKV~\cite{tikv} keep the bulk out of the log, but they
+move a replica inside one group rather than a shard between two.
+The destination joins the group as a learner and receives a snapshot instead of log entries,
+so ownership never leaves the group.
+Spanner~\cite{spanner} does move ownership between groups.
+Its \emph{movedir} is deliberately not one transaction, so that a large move does not block
+reads and writes.
+It copies the data in the background and uses a transaction only at the end, for the last
+part of the data and for the metadata of the two groups.
 
 \noindent\textbf{Migration under failures.}
-Three systems do handle a crash that lands during a migration, and they are the closest
-prior work.
-Squall~\cite{squall} integrates with the master-slave replication of H-Store: the replicas
-track the progress of a reconfiguration independently, so a secondary can replace a failed
-primary and carry on managing it.
-Rocksteady~\cite{rocksteady} transfers ownership back to the source when either side
-crashes and induces a recovery of the source, which replays the tail of the target's
-recovery log, so the migration is undone rather than finished.
-Remus~\cite{remus} turns on a single commit point, the distributed transaction that
-updates the shard map: if it has committed the migration continues, and otherwise the
-partially migrated data is discarded and the migration is started again.
-Replication is underneath that decision, and a replica is promoted to leader before the
-recovery runs.
+Three systems handle a crash that lands during a migration, and they are the closest prior
+work.
+In Squall~\cite{squall} the replicas of H-Store follow the progress of a reconfiguration on
+their own, so a secondary can take over from a failed primary and keep managing it.
+Rocksteady~\cite{rocksteady} gives ownership back to the source when either side crashes and
+recovers the source from the tail of the target's log, so the migration is undone rather
+than finished.
+Remus~\cite{remus} has one commit point, the distributed transaction that updates the shard
+map.
+If that transaction has committed, the migration carries on after the crash.
+If it has not, the data that has already moved is thrown away and the migration starts
+again.
 
-\OurImplementation{} differs in two ways.
-Its commit points are per migration group rather than per migration, so a crash costs at
-most the group in flight instead of the progress made on the whole shard.
-And those commit points are entries in the shard groups' own replicated logs, so the state
-of the migration is committed by the same majority that commits client writes, rather than
-being reconstructed afterwards by a mechanism layered above replication.
+\noindent\textbf{How \OurImplementation{} differs.}
+The replication protocol carries the data of a migration group while it moves, instead of a
+background copy that a transaction makes durable at the end.
+The data goes down the chain of the recipient's replicas, so each replica sends it once
+rather than the leader sending it once per follower.
+\OurImplementation{} also commits one group at a time instead of the whole migration at
+once, so a crash costs at most the group that was in flight and the recipient serves each
+group as soon as that group commits.
+Those commits are entries in the logs of the two shard groups, so the same majority that
+commits client writes commits the state of the migration, and a new leader reads that state
+from the log instead of rebuilding it.
 }

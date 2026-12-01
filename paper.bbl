@@ -1,5 +1,10 @@
 \begin{thebibliography}{10}
 
+\bibitem{redis-atomic-slot-migration}
+Cluster migration.
+Accessed 2026-11-30.
+https://redis.io/docs/latest/commands/cluster-migration/.
+
 \bibitem{redis}
 Redis.
 Accessed 2026-11-30.
@@ -18,6 +23,10 @@ https://github.com/redislabs/redisraft.
 Atul Adya, Daniel Myers, Jon Howell, Jeremy Elson, Colin Meek, Vishesh Khemani, Stefan Fulger, Pan Gu, Lakshminath Bhuvanagiri, Jason Hunter, Roberto Peon, Larry Kai, Alexander Shraer, Arif Merchant, and Kfir Lev-Ari.
 Slicer: Auto-sharding for datacenter applications.
 In {\em Proceedings of the 12th USENIX Symposium on Operating Systems Design and Implementation (OSDI '16)}. USENIX Association, 2016.
+
+\bibitem{aqueduct}
+Anonymous.
+Under submission, 2026. Title and authors omitted for double-blind reviewing.
 
 \bibitem{akkio}
 Muthukaruppan Annamalai, Kaushik Ravichandran, Harish Srinivas, Igor Zinkovsky, Luning Pan, Tony Savor, David Nagle, and Michael Stumm.
@@ -53,6 +62,11 @@ In {\em Proceedings of the 7th USENIX Symposium on Operating Systems Design and 
 Brian~F. Cooper, Adam Silberstein, Erwin Tam, Raghu Ramakrishnan, and Russell Sears.
 Benchmarking cloud serving systems with ycsb.
 In {\em Proceedings of the 1st ACM Symposium on Cloud Computing}, SoCC '10, page 143–154, New York, NY, USA, 2010. Association for Computing Machinery.
+
+\bibitem{spanner}
+James~C. Corbett, Jeffrey Dean, Michael Epstein, Andrew Fikes, Christopher Frost, J.~J. Furman, Sanjay Ghemawat, Andrey Gubarev, Christopher Heiser, Peter Hochschild, Wilson Hsieh, Sebastian Kanthak, Eugene Kogan, Hongyi Li, Alexander Lloyd, Sergey Melnik, David Mwaura, David Nagle, Sean Quinlan, Rajesh Rao, Lindsay Rolig, Yasushi Saito, Michal Szymaniak, Christopher Taylor, Ruth Wang, and Dale Woodford.
+Spanner: Google's globally-distributed database.
+In {\em Proceedings of the 10th USENIX Symposium on Operating Systems Design and Implementation (OSDI '12)}, pages 251--264, 2012.
 
 \bibitem{albatross}
 Sudipto Das, Shoji Nishimura, Divyakant Agrawal, and Amr El~Abbadi.
@@ -98,6 +112,11 @@ Morgan Kaufmann, 1992.
 Jiewen Hai, Cheng Wang, Xusheng Chen, Tsz~On Li, Heming Cui, and Sen Wang.
 Fulva: Efficient live migration for in-memory key-value stores with zero downtime.
 In {\em 2019 38th Symposium on Reliable Distributed Systems (SRDS)}, pages 83--8309, 2019.
+
+\bibitem{tikv}
+Dongxu Huang, Qi Liu, Qiu Cui, Zhuhe Fang, Xiaoyu Ma, Fei Xu, Li Shen, Liu Tang, Yuxing Zhou, Menglong Huang, Wan Wei, Cong Liu, Jian Zhang, Jianjun Li, Xuelian Wu, Lingyu Song, Ruoxi Sun, Shuaipeng Yu, Lei Zhao, Nicholas Cameron, Liquan Pei, and Xin Tang.
+{TiDB}: A {Raft}-based {HTAP} database.
+{\em Proceedings of the VLDB Endowment}, 13(12):3072--3084, 2020.
 
 \bibitem{tcmalloc}
 A.H. Hunter, Chris Kennelly, Paul Turner, Darryl Gove, Tipp Moseley, and Parthasarathy Ranganathan.
@@ -168,6 +187,11 @@ In {\em 2017 IEEE 36th Symposium on Reliable Distributed Systems (SRDS)}, pages 
 Stephen~M. Rumble, Ankita Kejriwal, and John Ousterhout.
 Log-structured memory for {DRAM}-based storage.
 In {\em Proceedings of the 12th USENIX Conference on File and Storage Technologies (FAST '14)}, pages 1--16, 2014.
+
+\bibitem{cockroachdb}
+Rebecca Taft, Irfan Sharif, Andrei Matei, Nathan VanBenschoten, Jordan Lewis, Tobias Grieger, Kai Niemi, Andy Woods, Anne Birzin, Raphael Poss, Paul Bardea, Amruta Ranade, Ben Darnell, Bram Gruneir, Justin Jaffray, Lucy Zhang, and Peter Mattis.
+{CockroachDB}: The resilient geo-distributed {SQL} database.
+In {\em Proceedings of the 2020 ACM SIGMOD International Conference on Management of Data}, pages 1493--1509, 2020.
 
 \bibitem{lite-rdma}
 Shin-Yeh Tsai and Yiying Zhang.
