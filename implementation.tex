@@ -3,8 +3,8 @@
 
 We implemented \OurImplementation{} as a fork of Redis
 8.6.2~\cite{redis}.
-\textcolor{blue}{The partitioning-aware allocator and the one-sided RDMA transfer path that
-it builds on come from an existing migration framework~\cite{aqueduct}.} Redis Cluster provides the
+An existing migration framework~\cite{aqueduct} provides the partitioning-aware allocator
+and the one-sided RDMA transfer path. Redis Cluster provides the
 slot-based partitioning, and the replicated log of each shard group is the RedisRaft
 module~\cite{redisraft}. The migration protocol is about
 4k lines of code.

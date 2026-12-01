@@ -30,8 +30,8 @@ derived/N_D%.json: data/D%_r1 scripts/recovery_breakdown.py scripts/add_recv_dur
 	    echo "  (D$*: no recv/durable fields)"
 	@rm -f derived/N_D$*.png
 
-ROW_H  ?= 0.24
-LANE_WT ?= 0.98,0.72,1.18,1.12
+ROW_H  ?= 0.36
+LANE_WT ?= 0.86,0.64,1.34,1.16
 SIDE_H ?= 1.40
 
 figures/replicas_3v5.pdf: derived/N_D3.json derived/N_D5.json scripts/paper_3vs5_breakdown.py

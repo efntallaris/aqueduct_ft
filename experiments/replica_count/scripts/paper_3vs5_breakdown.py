@@ -298,6 +298,10 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
     _ctr = _ctr[::-1]
     ypos = {name: _ctr[i] for i, name in enumerate(rows)}
     hpos = {name: _wt[i] for i, name in enumerate(rows)}    # the pitch each lane was given
+    # The commit rule, its triangle and its label sit ABOVE the top lane. Anchor them to
+    # that lane's bar edge: with a per-lane pitch the top centre is no longer at nr-1, and
+    # an offset from nr puts the triangle inside the top bar.
+    _TOPE = ypos[rows[0]] + hpos[rows[0]] * BAR_H / 2.0
     lbl_of = {h: "    %s  %s" % (ro, h) for h, ro in hosts}
     chain_spans, lane_spans = [], {}
     for k, r in enumerate(rs):
@@ -353,10 +357,10 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
             # and its label stay on top, above the top lane, and say which group committed.
             # drawn in data coordinates rather than with axvline, so the rule stops below
             # the marker instead of running through its label
-            ax.plot([commit, commit], [-.45, nr - .30], color=COMMIT, lw=LW_MAJ,
+            ax.plot([commit, commit], [-.45, _TOPE + .27], color=COMMIT, lw=LW_MAJ,
                     ls=(0, (5, 3)), zorder=1, solid_capstyle="butt")
-            ax.plot([commit], [nr - .17], marker="v", ms=MS_V, color=COMMIT, zorder=6, clip_on=False)
-            ax.text(commit, nr + .02, "C%d" % (k + 1), ha="center", va="bottom",
+            ax.plot([commit], [_TOPE + .40], marker="v", ms=MS_V, color=COMMIT, zorder=6, clip_on=False)
+            ax.text(commit, _TOPE + .59, "C%d" % (k + 1), ha="center", va="bottom",
                     fontsize=FS_SM - .5, color=COMMIT, zorder=7, clip_on=False)
         if SHOW_HANDOVER and r["done"] is not None and commit is not None and r["done"] > commit + .015:
             ax.axvline(r["done"], color=COMMIT, lw=LW_MIN, ls=(0, (1.5, 2.5)), alpha=.55,
@@ -389,8 +393,9 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
         for k, a, b, t in placed:
             # one track: unchanged. Several: stacked top-down, so the earliest group is on top
             yy = y0 if n == 1 else y0 + full / 2 - h / 2 - t * h
-            ax.barh(yy, b - a, left=a, height=h * (.92 if n > 1 else 1.0),
-                    color=SHADE[k % len(SHADE)], zorder=3)
+            ax.barh(yy, b - a, left=a, height=h * (.80 if n > 1 else 1.0),
+                    color=SHADE[k % len(SHADE)], zorder=3,
+                    edgecolor="white", linewidth=.7)
             # AqRaft 2026-11-20: INSIDE_MIN_H decides inside-vs-beside. It was a bare
             # `h > .3`, and with MIN_TRACK now holding a split track at exactly 0.30 every
             # chain-replication bar missed it by nothing and took the beside-the-bar path.
@@ -454,7 +459,7 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
     # knob rather than a constant: BOT_PAD in row units (AqRaft 2026-11-22).
     # The top of the range leaves room for the commit markers and their group labels.
     _bot = float(os.environ.get("BOT_PAD", .6))
-    ax.set_ylim(-_bot, nr + .38)
+    ax.set_ylim(-_bot, max(nr + .38, _TOPE + 1.02))
     # How long the whole migration takes: a rule from the first transfer to the last group's
     # DONE, drawn in the space below the last lane. It is the one number the two blocks are
     # being compared on, and before this the reader had to subtract two bar ends by eye.

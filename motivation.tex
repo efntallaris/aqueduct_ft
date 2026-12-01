@@ -7,9 +7,8 @@ We consider key-value stores that partition their key space into slots, each hel
 a shard group of $n$ replicas (Section~\ref{sec:fault-model}).
 A migration moves a set of slots from a \emph{donor} shard group to a \emph{recipient} shard
 group (Section~\ref{sec:migration-protocol}).
-Below we examine the two properties such a migration must provide, failure atomicity and
-efficiency.
-Section~\ref{sec:eval-sota} also measures what replication costs in steady state.
+Below we examine the two properties such a migration must provide, efficiency and failure
+atomicity.
 
 
 \paragraph{Moving data efficiently}
@@ -82,9 +81,8 @@ logs of both servers, which is more expensive than a normal recovery.
 \OurImplementation{} uses both paths (Fig.~\ref{fig:topology}).
 The data moves along the data path, and the control actions of the migration are entries on
 the replication path, which is what makes a migration transactional.
-\textcolor{blue}{A rebalance of the whole cluster is a set of such pairwise migrations.
-A migration cannot abort once its transaction start entry is committed, so a rebalance
-needs no commit protocol over its migrations.
+A migration cannot abort once its start entry is committed in the donor's log, so a
+rebalance needs no commit protocol over a set of migrations.
 The coordinator only has to remember the plan and ask a migration that has not finished to
-move on.}
+move on.
 The next section presents the protocol that achieves both properties.

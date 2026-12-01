@@ -63,14 +63,15 @@ and therefore follow the standard replication protocol.
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.26\textwidth}
     \centering\topoplot
-    \caption{time to transfer $k$ chunks}
+    \caption{time to a majority}
     \label{fig:topo-model}
   \end{subfigure}
   \par\vspace{4pt}\topolegend
   \caption{Landing migrated data in a recipient shard group of $n = 5$.
   (a)~The recipient leader sends the data to each follower itself.
   (b)~Each replica forwards to its successor.
-  (c)~Time to transfer $k$ chunks (model).}
+  (c)~Time for the data to reach a majority of the recipient replicas against the number of
+  chunks $k$ (model).}
   \label{fig:topology}
 \end{figure*}
 
@@ -89,7 +90,7 @@ loses 2.7\% at its worst second on that workload.
 Under six crash scenarios injected during a migration, every migration still runs to
 completion, recovering in less than 3.4s and finishing at most 3s later than a failure-free
 one.
-Fault tolerance costs roughly 9\% to 11\% of the steady-state throughput under YCSB-A (50/50) and
+Fault tolerance costs 8.7\% to 11\% of the steady-state throughput under YCSB-A (50/50) and
 about 6\% under YCSB-B (95/5), and it raises the 99.9th percentile of the latency by
 27\% to 30\%.
 

@@ -59,8 +59,7 @@ lanes take 0.51s each (Figure~\ref{fig:healthy}a), so each one is just short
 enough to be hidden under the transfer that follows it.
 
 We use two YCSB Clients to generate workloads while the migration is running.
-\textcolor{blue}{Each one runs 400 closed-loop threads with no target rate, so the store is
-driven at saturation and the latencies we report are the queueing delays at that point.}
+Each one runs 400 threads.
 We use a Zipfian distribution with the YCSB-A (50\% reads/50\% writes) and YCSB-B
 (95\% reads/5\% writes) workloads, because this is the pattern in production key-value
 stores~\cite{atikoglu-kv-workload,yang-twitter-cache}.
@@ -101,17 +100,17 @@ Table~\ref{tab:scenarios} lists the six scenarios.
 \label{sec:eval-healthy}
 \begin{figure*}[t]
   \centering
-  \begin{subfigure}[t]{4.56in}
-    \hspace*{1.020in}\begin{minipage}{3.46in}\centering
-      \caption{the phases of all three donor--recipient pairs}\label{fig:healthy-phases}
-    \end{minipage}
-    \par\centering\includegraphics{experiments/crash_recovery/figures/HEALTHY.pdf}
+  \begin{subfigure}[b]{4.56in}
+    \centering
+    \includegraphics{experiments/crash_recovery/figures/HEALTHY.pdf}
+    \caption{the phases of all three donor--recipient pairs}
+    \label{fig:healthy-phases}
   \end{subfigure}\hfill
-  \begin{subfigure}[t]{2.40in}
-    \hspace*{0.162in}\begin{minipage}{2.22in}\centering
-      \caption{what the clients see over the same run}\label{fig:healthy-ycsb}
-    \end{minipage}
-    \par\centering\vspace*{0.154in}\includegraphics{experiments/crash_recovery/figures/healthy_ycsb.pdf}
+  \begin{subfigure}[b]{2.40in}
+    \centering
+    \includegraphics{experiments/crash_recovery/figures/healthy_ycsb.pdf}
+    \caption{what the clients see over the same run}
+    \label{fig:healthy-ycsb}
   \end{subfigure}
   \caption{No-fault migration.}
   \label{fig:healthy}
@@ -193,7 +192,7 @@ Each panel shows the throughput above and the median and the 99.9th percentile o
 latency below, and the shaded band is the migration window that the run logs, 20s to 27s in
 all four runs.
 
-\textcolor{blue}{Before the migration the two systems achieve 233.4Kops/s (\OurAblation{})
+Before the migration the two systems achieve 233.4Kops/s (\OurAblation{})
 and 233.8Kops/s (\OurImplementation{}) on YCSB-B, and 174.1Kops/s against 159.0Kops/s on
 YCSB-A.
 After the migration they achieve 457.1Kops/s against 428.0Kops/s on YCSB-B, and 320.0Kops/s
@@ -202,17 +201,16 @@ On YCSB-A replication costs 8.7\% of the throughput before the migration and 11.
 On YCSB-B it costs 6.4\% after the migration, and before it the two arms are 0.2\% apart,
 which is inside the variation of the runs themselves.
 The scale-out factor is 1.96$\times$ against 1.83$\times$ on YCSB-B and 1.84$\times$ against
-1.79$\times$ on YCSB-A, so replication costs little of the gain itself.}
+1.79$\times$ on YCSB-A, so replication costs little of the gain itself.
 
-\textcolor{blue}{The latency cost of replication is confined to the tail of the distribution.
+Replication does not change the median latency, only the tail.
 The median and the 99th percentile move by at most 8\% on either mix, while the 99.9th
-percentile rises by 27.2\% on YCSB-B and 29.5\% on YCSB-A.}
+percentile rises by 27.2\% on YCSB-B and 29.5\% on YCSB-A.
 
-\textcolor{blue}{Replication does not affect the migration duration at three replicas per
-shard group.
-The runs log the migration window, and it is 20s to 27s in all four.
-At its worst second each arm loses 2.4\% (\OurAblation{}) and 2.7\% (\OurImplementation{})
-on YCSB-B, and 4.8\% against 4.5\% on YCSB-A, so replication does not deepen the dip.}
+Replication does not affect the migration duration at three replicas per shard group.
+The migration window is 20s to 27s in all four runs.
+At its worst second \OurAblation{} loses 2.4\% and \OurImplementation{} 2.7\% on YCSB-B,
+and 4.8\% against 4.5\% on YCSB-A.
 
 This follows from the structure of the protocol.
 A migration chunk becomes durable once a majority of the recipient shard group holds it,
@@ -291,24 +289,15 @@ Section~\ref{sec:eval-replicas} shows how a wider recipient shard group lengthen
 Rocksteady~\cite{rocksteady} is the state of the art in live migration for in-memory
 key-value stores, and the closest system to \OurImplementation{}.
 Figure~\ref{fig:sota} puts the two side by side on both workloads.
-\textcolor{blue}{We do not compare with Fulva~\cite{fulva}, because it targets stores without
-strongly consistent in-memory replicas, the opposite end of the design space from the
-replicated shard groups measured here.
-Our serving rule during a migration follows Fulva
-(Section~\ref{sec:serving-during-migration}).}
-Rocksteady is a different system on a different store, a RAMCloud~\cite{ramcloud}
-implementation against our Redis one, so the absolute throughput and latency of the two
-panels differ for reasons that have nothing to do with the migration protocol.
-\textcolor{blue}{Both systems run with a replication factor of three, but the two factors
-mean different things.
-In RAMCloud it is one copy of an object in memory and three copies on the secondary storage
-of its backups~\cite{ramcloud,rumble-log-memory}, so Rocksteady migrates into a recipient
-with no serving replicas to feed, and the migrated records reach the backups only after the
-transfer has finished.
-In \OurImplementation{} it is three in-memory replicas per shard group, all of them on the
-path of the migration.}
-We therefore compare the relative drops and increases against each system's own
-pre-migration level, together with the duration of the migration.
+We do not compare with Fulva~\cite{fulva}, because it targets stores without strongly
+consistent in-memory replicas.
+Rocksteady is a RAMCloud~\cite{ramcloud} derivative, and their main paths differ.
+What we care about is the relative drop or increase through the migration and the duration
+of the migration.
+Both systems have a replication factor of three, but it means something different in each
+(Section~\ref{sec:related}).
+\OurImplementation{} replicates data as chunks, so all three in-memory replicas use their
+links to migrate data through chain replication, while Rocksteady's backups stay behind it.
 The two systems differ in how deep and how long the degraded window is.
 On YCSB-B Rocksteady drops from 451.5 to 137.6Kops/s, which is 70\% of its throughput, and
 stays below its pre-migration level for 81s, while \OurImplementation{} loses 2.7\% at its
@@ -421,11 +410,11 @@ buffers from the start.
 The async replications missing in S1, S3, S4, S5 and S6 are the shard group going down to
 two nodes, which is still the majority.
 
-\textcolor{blue}{We check correctness.
+We check correctness.
 The failure-free run and the six crash runs show no violation, no lost write and
 no stale read.
 After each run the replicas of a shard group hold the same data, the followers index the
-migrated slots as the leader does, and no key is missing.}
+migrated slots as the leader does, and no key is missing.
 
 Across six different crash points no migration aborts and no migration chunk is
 lost. Every run completes, the protocol recovers within 3.4s of the crash, and the

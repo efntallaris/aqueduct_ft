@@ -2,13 +2,13 @@
 \label{sec:related}
 
 {\color{blue}
-\noindent\textbf{What protects the data while it moves.}
+\noindent\textbf{Protecting the data while it moves.}
 A migration leaves the donor before the recipient owns it, and systems differ in what
 keeps that data safe in between.
 RAMCloud~\cite{ramcloud} keeps a single copy of each object in DRAM, and its replicas are
 backups rather than serving copies.
-A write is appended to the master's log in memory~\cite{rumble-log-memory} and replicated
-synchronously to the non-volatile buffers of three backups, which write it to secondary
+A client write is appended to the master's log in memory~\cite{rumble-log-memory} and
+replicated synchronously to the non-volatile buffers of three backups, which write it to secondary
 storage in the background.
 A crashed master is recovered in one to two seconds by replaying its segments from many
 backups at once.
@@ -28,16 +28,16 @@ stores in general.
 \OurImplementation{} instead targets the replicated shard group and carries the migration
 through its replication protocol.
 
-\noindent\textbf{Moving a shard between replicated groups.}
-CockroachDB~\cite{cockroachdb} and TiKV~\cite{tikv} keep the bulk out of the log, but they
-move a replica inside one shard group rather than a shard between two.
-The recipient joins the shard group as a learner and receives a snapshot instead of log entries,
-so ownership never leaves the shard group.
-Spanner~\cite{spanner} does move ownership between shard groups.
-Its \emph{movedir} is deliberately not one transaction, so that a large move does not block
-reads and writes.
-It copies the data in the background and uses a transaction only at the end, for the last
-part of the data and for the metadata of the two shard groups.
+% \noindent\textbf{Moving a shard between groups.}
+% CockroachDB~\cite{cockroachdb} and TiKV~\cite{tikv} keep the bulk out of the log, but they
+% move a replica inside one shard group rather than a shard between two.
+% The recipient joins the shard group as a learner and receives a snapshot instead of log entries,
+% so ownership never leaves the shard group.
+% Spanner~\cite{spanner} does move ownership between shard groups.
+% Its \emph{movedir} is deliberately not one transaction, so that a large move does not block
+% reads and writes.
+% It copies the data in the background and uses a transaction only at the end, for the last
+% part of the data and for the metadata of the two shard groups.
 
 % \noindent\textbf{Repartitioning in state machine replication.}
 % Moving state between partitions is a long-standing question in state machine replication.
@@ -54,7 +54,7 @@ part of the data and for the metadata of the two shard groups.
 % blocks over an RDMA chain beside the log, which is what lets a migration of multi-gigabyte
 % shards run at line rate.
 
-\noindent\textbf{Migration under failures.}
+\noindent\textbf{Surviving a crash during a migration.}
 Three systems handle a crash that lands during a migration, and they are the closest prior
 work.
 In Squall~\cite{squall} the replicas of H-Store follow the progress of a reconfiguration on
