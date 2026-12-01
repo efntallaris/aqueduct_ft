@@ -86,20 +86,28 @@ In our experiments \OurImplementation{} moves 65GB in 7.09s while the clients ke
 and replication leaves that duration unchanged at three replicas.
 The state-of-the-art Rocksteady~\cite{rocksteady} loses 70\% of its throughput and spends
 81s below its pre-migration level on YCSB-B (95/5), while \OurImplementation{}
-never falls below its pre-migration throughput on that workload.
+loses 2.7\% at its worst second on that workload.
 Under six crash scenarios injected during a migration, every migration still runs to
 completion, recovering in less than 3.4s and finishing at most 3s later than a failure-free
 one.
 Fault tolerance costs roughly 9\% to 11\% of the steady-state throughput under YCSB-A (50/50) and
-at most 6\% under YCSB-B (95/5), and it raises the 99.9th percentile of the latency by
-about 30\%.
+about 6\% under YCSB-B (95/5), and it raises the 99.9th percentile of the latency by
+27\% to 30\%.
 
-In summary, our contributions in this paper are :
+In summary, this paper makes the following contributions.
 \begin{itemize}
-\item We implemented a migration protocol which is integrated with a linearizable replication protocol (such as Raft).
-\item RDMA transfers between replicas within shard take place through a chain-replication variant 
-while migration control actions are still replicated via Raft.
-\item Migration actions are transactional and recover from a crash-stop failure at any point in the protocol, which we demonstrate by injecting crashes at six distinct points of a migration.
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
+\item \textcolor{blue}{A migration protocol that is part of the replication protocol.
+The control actions of a migration are entries in the replicated logs of the two shard
+groups, while the data stays off the log and moves along a chain of one-sided RDMA
+transfers that pipelines one migration group under the next.}
+\item \textcolor{blue}{A recovery that rolls forward from those entries.
+A newly elected leader resumes the group that was in flight, a migration never aborts, and
+a cluster-wide rebalance therefore needs no commit protocol across its pairs.}
+\item \textcolor{blue}{An evaluation on a 12-node RDMA cluster.
+Replication leaves the duration of a migration unchanged at three replicas and costs 6\% to
+11\% of the steady-state throughput, every migration completes across six crash points and
+recovers within 3.4s, and the client history stays linearizable in all of them.}
 \end{itemize}
 
 The rest of the paper is organised as follows.

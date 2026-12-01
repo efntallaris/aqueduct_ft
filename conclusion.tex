@@ -9,7 +9,7 @@ the migration.
 
 \OurImplementation{} moves 65GB in 7.09s at three replicas per shard group.
 The fault tolerance protocol costs at most 11\% of the steady-state throughput, and it is
-the tail of the latency that pays most, about 30\% at the 99.9th percentile.
+the tail of the latency that pays most, 27\% to 30\% at the 99.9th percentile.
 Across six crash points every migration completes, recovering within 3.4s and finishing at
 most 3s later than a failure-free run, and most of that delay is failure detection.
 Recovery is forward-only, so a crash repeats at most the group that was in flight.
