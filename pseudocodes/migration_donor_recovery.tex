@@ -5,7 +5,7 @@
 \begin{algorithmic}[1]
 
 \Upon{\msg{leader\_election\_complete}}
-  \If{\textbf{not} (self.group\_type is DONOR \textbf{and} self is LEADER)}
+  \If{\textbf{not} (self.chunk\_type is DONOR \textbf{and} self is LEADER)}
     \State \textbf{return}
   \EndIf
 
@@ -18,34 +18,34 @@
   \State started\_groups $\leftarrow$ \fn{Log\_Query\_Gi\_With\_State}(\msg{started})
   \State done\_groups $\leftarrow$ \fn{Log\_Query\_Gi\_With\_State}(\msg{done})
 
-  \For{\textbf{each} $G_i$ \textbf{in} started\_groups}
+  \For{\textbf{each} $C_i$ \textbf{in} started\_groups}
 
-    \If{$G_i \in$ done\_groups}
-      \State \fn{Mark\_Group\_Complete}($G_i$) \Comment{done already}
+    \If{$C_i \in$ done\_groups}
+      \State \fn{Mark\_Group\_Complete}($C_i$) \Comment{done already}
       \State \textbf{continue}
     \EndIf
 
-    \phasesep{Query recipient for $G_i$ state}
+    \phasesep{Query recipient for $C_i$ state}
 
-    \State \fn{Send\_RPC}(recipient\_leader, \msg{query\_state}($G_i$))
+    \State \fn{Send\_RPC}(recipient\_leader, \msg{query\_state}($C_i$))
     \State state $\leftarrow$ \fn{Wait\_Reply}(recipient\_leader)
 
     \Statex
 
     \If{state $=$ \msg{durable}}
-      \State \fn{Log\_Append}(\msg{done}($G_i$)) \Comment{finalize locally}
+      \State \fn{Log\_Append}(\msg{done}($C_i$)) \Comment{finalize locally}
       \State \fn{Log\_Commit}()
 
     \ElsIf{state $=$ \msg{transferred}}
-      \State \fn{Wait\_For\_Durable}($G_i$) \Comment{timeout: re-query}
+      \State \fn{Wait\_For\_Durable}($C_i$) \Comment{timeout: re-query}
 
     \ElsIf{state $=$ \msg{missing}}
-      \State \fn{Send\_RPC}(recipient\_leader, \msg{prepare}($G_i$))
-      \State \fn{Start\_RDMA\_Transfer}($G_i$) \Comment{resend}
-      \State \fn{Wait\_For\_Durable}($G_i$) \Comment{timeout: re-query}
+      \State \fn{Send\_RPC}(recipient\_leader, \msg{prepare}($C_i$))
+      \State \fn{Start\_RDMA\_Transfer}($C_i$) \Comment{resend}
+      \State \fn{Wait\_For\_Durable}($C_i$) \Comment{timeout: re-query}
 
     \Else
-      \State \fn{Defer\_Gi}($G_i$) \Comment{timeout: re-query later}
+      \State \fn{Defer\_Gi}($C_i$) \Comment{timeout: re-query later}
     \EndIf
 
   \EndFor

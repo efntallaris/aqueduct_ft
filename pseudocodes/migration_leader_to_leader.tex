@@ -1,36 +1,36 @@
 \begin{algorithm}[H]
 \small
-\caption{Leader-to-Leader Migration of Group $G_i$}
+\caption{Leader-to-Leader Migration of Chunk $C_i$}
 \label{alg:leader-to-leader}
 \begin{algorithmic}[1]
-\Procedure{Migrate\_Group}{$G_i$, $L_r$}
+\Procedure{Migrate\_Group}{$C_i$, $L_r$}
 
   \phasesep{Intra-donor: prepare}
 
-  \State \fn{Log\_Append}(\msg{start}($G_i$))
+  \State \fn{Log\_Append}(\msg{start}($C_i$))
   \State \fn{Log\_Commit}()
 
-  \State $B_s \leftarrow$ \fn{Allocator.Get\_Blocks}($G_i$.slots)
-  \For{\textbf{each} slot \textbf{in} $G_i$.slots}
+  \State $B_s \leftarrow$ \fn{Allocator.Get\_Blocks}($C_i$.slots)
+  \For{\textbf{each} slot \textbf{in} $C_i$.slots}
     \State \fn{Flush\_Log\_Entries\_To\_Block}(slot)
   \EndFor
   \State $M_s \leftarrow$ \fn{Register\_RDMA}($B_s$)
 
   \phasesep{Leader-to-leader: transfer}
 
-  \State \fn{Send}($L_r$, \msg{prepare}($G_i$, meta($M_s$)))
+  \State \fn{Send}($L_r$, \msg{prepare}($C_i$, meta($M_s$)))
   \State $M_d \leftarrow$ \fn{Wait}($L_r$, \msg{prepare\_ok})
 
   \For{($m_s$, $m_d$) \textbf{in} \fn{Zip}($M_s$, $M_d$)}
     \State \fn{RDMA\_Write}($m_s$.addr, $m_d$.addr, $m_s$.size, $m_d$.rkey)
   \EndFor
-  \State \fn{Wait\_RDMA}($G_i$)
-  \State \fn{Send}($L_r$, \msg{rdma\_done}($G_i$))
+  \State \fn{Wait\_RDMA}($C_i$)
+  \State \fn{Send}($L_r$, \msg{rdma\_done}($C_i$))
 
   \phasesep{Commit}
 
-  \State \fn{Wait}($L_r$, \msg{durable}($G_i$)) \Comment{timeout: \msg{query\_state}}
-  \State \fn{Log\_Append}(\msg{done}($G_i$))
+  \State \fn{Wait}($L_r$, \msg{durable}($C_i$)) \Comment{timeout: \msg{query\_state}}
+  \State \fn{Log\_Append}(\msg{done}($C_i$))
   \State \fn{Log\_Commit}()
 
 \EndProcedure

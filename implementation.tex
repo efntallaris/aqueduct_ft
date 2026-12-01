@@ -3,8 +3,8 @@
 
 We implemented \OurImplementation{} as a fork of Redis
 8.6.2~\cite{redis}.
-\textcolor{blue}{It is built on the migration framework of~\cite{aqueduct}, which provides
-the partitioning-aware allocator and the one-sided RDMA transfer path.} Redis Cluster provides the
+\textcolor{blue}{The partitioning-aware allocator and the one-sided RDMA transfer path that
+it builds on come from an existing migration framework~\cite{aqueduct}.} Redis Cluster provides the
 slot-based partitioning, and the replicated log of each shard group is the RedisRaft
 module~\cite{redisraft}. The migration protocol is about
 4k lines of code.
@@ -12,4 +12,18 @@ module~\cite{redisraft}. The migration protocol is about
 The two paths of Section~\ref{sec:migration-protocol} are separate in the code. Control
 messages between the two leaders are ordinary Redis commands over TCP, and the five
 entries of Table~\ref{tab:log-entries} are new Raft entry types in the module. The data
-moves with one-sided RDMA writes over \texttt{libibverbs}.
+moves with one-sided RDMA writes over \texttt{libibverbs}. Each leader runs the migration
+transaction and its subtransactions on a dedicated migration thread.
+
+\paragraph{Index update}
+The index update runs on background threads and takes fine-grained locks on the dictionary,
+so it does not interfere with the threads that serve requests.
+
+\paragraph{RDMA resources}
+Registration stays off the migration path wherever it can. The donor's blocks are usually
+registered already, at block allocation or as part of one memory region that covers the whole
+address space of the store, and the recipient replies only with memory regions that are
+already registered. The recipient leader has every follower open its RDMA connections and
+register the landing buffers in the order of the chain. We allocate separate buffers and
+RKeys on every replica for each migration transaction, so that a transaction uses its buffers
+exclusively.

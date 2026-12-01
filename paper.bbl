@@ -128,6 +128,16 @@ Leslie Lamport.
 Paxos made simple.
 {\em ACM SIGACT News}, 32(4):51--58, 2001.
 
+\bibitem{dssmr}
+Long~Hoang Le, Carlos~Eduardo Bezerra, and Fernando Pedone.
+Dynamic scalable state machine replication.
+In {\em 2016 46th Annual IEEE/IFIP International Conference on Dependable Systems and Networks (DSN)}, pages 13--24, 2016.
+
+\bibitem{dynastar}
+Long~Hoang Le, Enrique Fynn, Mojtaba Eslahi-Kelorazi, Robert Soul\'{e}, and Fernando Pedone.
+{DynaStar}: Optimized dynamic partitioning for scalable state machine replication.
+In {\em 2019 IEEE 39th International Conference on Distributed Computing Systems (ICDCS)}, pages 1453--1465, 2019.
+
 \bibitem{shard-manager}
 Sangmin Lee, Zhenhua Guo, Omer Sunercan, Jun Ying, Thawan Kooburat, Suryadeep Biswal, Jun Chen, Kun Huang, Yatpang Cheung, Yiding Zhou, Kaushik Veeraraghavan, Biren Damani, Pol~Mauri Ruiz, Vikas Mehta, and Chunqiang Tang.
 Shard manager: A generic shard management framework for geo-distributed applications.
@@ -147,6 +157,11 @@ In {\em Proceedings of the 11th USENIX Symposium on Networked Systems Design and
 Rajesh Nishtala, Hans Fugal, Steven Grimm, Marc Kwiatkowski, Herman Lee, Harry~C. Li, Ryan McElroy, Mike Paleczny, Daniel Peek, Paul Saab, David Stafford, Tony Tung, and Venkateshwaran Venkataramani.
 Scaling memcache at {Facebook}.
 In {\em Proceedings of the 10th USENIX Symposium on Networked Systems Design and Implementation (NSDI '13)}. USENIX Association, 2013.
+
+\bibitem{elastic-smr}
+Andr\'{e} Nogueira, Ant\'{o}nio Casimiro, and Alysson Bessani.
+Elastic state machine replication.
+{\em IEEE Transactions on Parallel and Distributed Systems}, 2017.
 
 \bibitem{raft}
 Diego Ongaro and John Ousterhout.

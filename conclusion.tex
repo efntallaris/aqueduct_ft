@@ -12,4 +12,4 @@ The fault tolerance protocol costs at most 11\% of the steady-state throughput, 
 the tail of the latency that pays most, 27\% to 30\% at the 99.9th percentile.
 Across six crash points every migration completes, recovering within 3.4s and finishing at
 most 3s later than a failure-free run, and most of that delay is failure detection.
-Recovery is forward-only, so a crash repeats at most the group that was in flight.
+Recovery is forward-only, so a crash repeats at most the chunk that was in flight.

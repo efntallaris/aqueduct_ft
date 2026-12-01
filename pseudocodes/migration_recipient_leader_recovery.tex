@@ -5,54 +5,54 @@
 \begin{algorithmic}[1]
 
 \Upon{\msg{leader\_election\_complete}}
-  \If{self.group\_type $\neq$ \texttt{RECIPIENT} \textbf{or} self $\neq$ \texttt{LEADER}}
+  \If{self.chunk\_type $\neq$ \texttt{RECIPIENT} \textbf{or} self $\neq$ \texttt{LEADER}}
     \State \textbf{return}
   \EndIf
 
-  \phasesep{Resume incomplete groups}
+  \phasesep{Resume incomplete chunks}
 
-  \State active\_groups $\leftarrow$ groups with \msg{txn\_start},
+  \State active\_groups $\leftarrow$ chunks with \msg{txn\_start},
   \Statex \hspace{\algorithmicindent}\hspace{\algorithmicindent} no \msg{transfer\_durable}
   \State \textbf{wait} one heartbeat for replica reports
 
-  \For{\textbf{each} $G_i$ \textbf{in} active\_groups}
+  \For{\textbf{each} $C_i$ \textbf{in} active\_groups}
 
     \phasesep{Obtain the data first}
 
-    \If{$\texttt{TRANSFERRED}[\texttt{self}][G_i] = \texttt{false}$} \Comment{own flag}
-      \If{$\exists R_j$: $\texttt{TRANSFERRED}[R_j][G_i] = \texttt{true}$}
-        \State \fn{Fetch\_From\_Replica}($R_j$, $G_i$)
+    \If{$\texttt{TRANSFERRED}[\texttt{self}][C_i] = \texttt{false}$} \Comment{own flag}
+      \If{$\exists R_j$: $\texttt{TRANSFERRED}[R_j][C_i] = \texttt{true}$}
+        \State \fn{Fetch\_From\_Replica}($R_j$, $C_i$)
       \Else
-        \State \fn{Send\_RPC}(donor\_leader, \msg{resend}($G_i$))
-        \State \textbf{wait until} \msg{rdma\_done} of $G_i$ \Comment{timeout: retry}
+        \State \fn{Send\_RPC}(donor\_leader, \msg{resend}($C_i$))
+        \State \textbf{wait until} \msg{rdma\_done} of $C_i$ \Comment{timeout: retry}
       \EndIf
-      \State $\texttt{TRANSFERRED}[\texttt{self}][G_i] \leftarrow \texttt{true}$
+      \State $\texttt{TRANSFERRED}[\texttt{self}][C_i] \leftarrow \texttt{true}$
     \EndIf
 
     \phasesep{Resume the intra-recipient phase}
 
-    \State chain $\leftarrow$ \fn{Build\_Chain}(live replicas lacking $G_i$)
-    \State \fn{Async\_Replicate\_To}(chain, $G_i$)
-    \State \fn{Execute\_Update\_Index}($G_i$) \Comment{in parallel}
-    \State \textbf{wait until} majority of $\texttt{TRANSFERRED}[R_i][G_i] = \texttt{true}$
-    \Statex \hspace{\algorithmicindent}\hspace{\algorithmicindent} \textbf{and} local index update of $G_i$ is done
-    \State \fn{Log\_Append}(\msg{transfer\_durable}($G_i$))
+    \State chain $\leftarrow$ \fn{Build\_Chain}(live replicas lacking $C_i$)
+    \State \fn{Async\_Replicate\_To}(chain, $C_i$)
+    \State \fn{Execute\_Update\_Index}($C_i$) \Comment{in parallel}
+    \State \textbf{wait until} majority of $\texttt{TRANSFERRED}[R_i][C_i] = \texttt{true}$
+    \Statex \hspace{\algorithmicindent}\hspace{\algorithmicindent} \textbf{and} local index update of $C_i$ is done
+    \State \fn{Log\_Append}(\msg{transfer\_durable}($C_i$))
     \State \fn{Log\_Commit}()
-    \State \fn{Send\_RPC}(donor\_leader, \msg{durable}($G_i$))
+    \State \fn{Send\_RPC}(donor\_leader, \msg{durable}($C_i$))
 
   \EndFor
 \EndUpon
 
 \Statex
 
-\Upon{\fn{Receive} \msg{query\_state}($G_i$) \textbf{from} donor\_leader}
-  \If{\msg{transfer\_durable}($G_i$) is committed}
+\Upon{\fn{Receive} \msg{query\_state}($C_i$) \textbf{from} donor\_leader}
+  \If{\msg{transfer\_durable}($C_i$) is committed}
     \State \fn{Reply}(\msg{durable})
-  \ElsIf{$\texttt{TRANSFERRED}[\texttt{self}][G_i] = \texttt{true}$} \Comment{own flag}
+  \ElsIf{$\texttt{TRANSFERRED}[\texttt{self}][C_i] = \texttt{true}$} \Comment{own flag}
     \State \fn{Reply}(\msg{transferred})
-  \ElsIf{$\exists$ live $R_j$: $\texttt{TRANSFERRED}[R_j][G_i] = \texttt{true}$}
-    \State \fn{Fetch\_From\_Replica}($R_j$, $G_i$)
-    \State $\texttt{TRANSFERRED}[\texttt{self}][G_i] \leftarrow \texttt{true}$
+  \ElsIf{$\exists$ live $R_j$: $\texttt{TRANSFERRED}[R_j][C_i] = \texttt{true}$}
+    \State \fn{Fetch\_From\_Replica}($R_j$, $C_i$)
+    \State $\texttt{TRANSFERRED}[\texttt{self}][C_i] \leftarrow \texttt{true}$
     \State \fn{Reply}(\msg{transferred})
   \Else
     \State \fn{Reply}(\msg{missing})

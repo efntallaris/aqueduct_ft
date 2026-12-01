@@ -3,37 +3,64 @@
 
 {\color{blue}
 \noindent\textbf{What protects the data while it moves.}
-A migration leaves the source before the destination owns it, and systems differ in what
+A migration leaves the donor before the recipient owns it, and systems differ in what
 keeps that data safe in between.
-RAMCloud~\cite{ramcloud} keeps no online replicas.
-It writes its data to backups on disk through a log-structured
-memory~\cite{rumble-log-memory} and recovers a crashed master in one to two seconds, so its
-migration never meets a replication protocol.
+RAMCloud~\cite{ramcloud} keeps a single copy of each object in DRAM, and its replicas are
+backups rather than serving copies.
+A write is appended to the master's log in memory~\cite{rumble-log-memory} and replicated
+synchronously to the non-volatile buffers of three backups, which write it to secondary
+storage in the background.
+A crashed master is recovered in one to two seconds by replaying its segments from many
+backups at once.
+A migration therefore has no second serving copy to keep up to date, and it never passes
+through a leader-based replicated log.
 Rocksteady~\cite{rocksteady} is built on RAMCloud and copies the migrated records to the
 backups only after the transfer has finished, because making each record durable during the
 transfer would slow the migration down.
-Until then the migrated data is not covered by the durability mechanism.
-Fulva~\cite{fulva} changes the client protocol and not the mechanism that makes the data
-durable, and it does not consider a crash during the migration.
+Until the transfer finishes the migrated records exist only in the recipient's DRAM, so a
+crash of the recipient cannot be recovered from its own backups, and ownership returns to
+the donor.
+Fulva~\cite{fulva} migrates with zero downtime by changing the client protocol so that
+clients read from both servers during the transfer, and it builds on the fault tolerance the
+store already provides.
+It does not assume strongly consistent in-memory replicas, so that it applies to key-value
+stores in general.
+\OurImplementation{} instead targets the replicated shard group and carries the migration
+through its replication protocol.
 
 \noindent\textbf{Moving a shard between replicated groups.}
 CockroachDB~\cite{cockroachdb} and TiKV~\cite{tikv} keep the bulk out of the log, but they
-move a replica inside one group rather than a shard between two.
-The destination joins the group as a learner and receives a snapshot instead of log entries,
-so ownership never leaves the group.
-Spanner~\cite{spanner} does move ownership between groups.
+move a replica inside one shard group rather than a shard between two.
+The recipient joins the shard group as a learner and receives a snapshot instead of log entries,
+so ownership never leaves the shard group.
+Spanner~\cite{spanner} does move ownership between shard groups.
 Its \emph{movedir} is deliberately not one transaction, so that a large move does not block
 reads and writes.
 It copies the data in the background and uses a transaction only at the end, for the last
-part of the data and for the metadata of the two groups.
+part of the data and for the metadata of the two shard groups.
+
+% \noindent\textbf{Repartitioning in state machine replication.}
+% Moving state between partitions is a long-standing question in state machine replication.
+% DS-SMR~\cite{dssmr} repartitions the state of a scalable SMR service at runtime, driven by
+% the multi-partition commands that the workload issues, and DynaStar~\cite{dynastar} chooses
+% the partitioning with a replicated location oracle that tracks where each object lives.
+% Elastic SMR~\cite{elastic-smr} adds and removes replicas of a strongly consistent key-value
+% store and reports what a partition transfer costs.
+% This line of work already moves state through the replication layer rather than beside it,
+% which is the property \OurImplementation{} also wants.
+% The difference is what travels through that layer.
+% These systems move objects as part of the replicated service's own command processing,
+% whereas \OurImplementation{} commits only the control actions of a migration and moves the
+% blocks over an RDMA chain beside the log, which is what lets a migration of multi-gigabyte
+% shards run at line rate.
 
 \noindent\textbf{Migration under failures.}
 Three systems handle a crash that lands during a migration, and they are the closest prior
 work.
 In Squall~\cite{squall} the replicas of H-Store follow the progress of a reconfiguration on
 their own, so a secondary can take over from a failed primary and keep managing it.
-Rocksteady~\cite{rocksteady} gives ownership back to the source when either side crashes and
-recovers the source from the tail of the target's log, so the migration is undone rather
+Rocksteady~\cite{rocksteady} gives ownership back to the donor when either side crashes and
+recovers the donor from the tail of the recipient's log, so the migration is undone rather
 than finished.
 Remus~\cite{remus} has one commit point, the distributed transaction that updates the shard
 map.
@@ -42,13 +69,13 @@ If it has not, the data that has already moved is thrown away and the migration 
 again.
 
 \noindent\textbf{How \OurImplementation{} differs.}
-The replication protocol carries the data of a migration group while it moves, instead of a
+The replication protocol carries the data of a migration chunk while it moves, instead of a
 background copy that a transaction makes durable at the end.
 The data goes down the chain of the recipient's replicas, so each replica sends it once
 rather than the leader sending it once per follower.
-\OurImplementation{} also commits one group at a time instead of the whole migration at
-once, so a crash costs at most the group that was in flight and the recipient serves each
-group as soon as that group commits.
+\OurImplementation{} also commits one chunk at a time instead of the whole migration at
+once, so a crash costs at most the chunk that was in flight and the recipient serves each
+chunk as soon as that chunk commits.
 Those commits are entries in the logs of the two shard groups, so the same majority that
 commits client writes commits the state of the migration, and a new leader reads that state
 from the log instead of rebuilding it.

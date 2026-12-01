@@ -105,6 +105,19 @@ if _los and all(r.get("lo") is not None for r in rounds):
             _bypair.setdefault(_r["pair"], set()).add(_r["lo"])
         _bypair = {k: sorted(v) for k, v in _bypair.items()}
         num = [_bypair[r["pair"]].index(r["lo"]) + 1 for r in rounds]
+        # With every pair on one axis the bars are numbered CONTINUOUSLY, C1..C12, so each
+        # one names a distinct chunk of the migration. The per-pair rank above still drives
+        # the shade, which is what groups a pair's four bars visually now that the letter
+        # has gone from the label.
+        _porder = []
+        for _r in rounds:
+            if _r["pair"] not in _porder:
+                _porder.append(_r["pair"])
+        _poff, _n = {}, 0
+        for _p in _porder:
+            _poff[_p] = _n
+            _n += len({_x["lo"] for _x in rounds if _x["pair"] == _p})
+        PAIR_OFF = _poff
     else:
         num = [_los.index(r["lo"]) + 1 for r in rounds]
 else:
@@ -153,28 +166,28 @@ if RF:
     ARW = r"$\rightarrow$"
     kind = RF["kind"]
     if kind == "none":
-        RF_NOTE = ("no live replica has G%d %s donor resends" % (rn, ARW)) if RF.get("leader") else \
-                  ("recipient lacks G%d %s donor resends" % (rn, ARW))
+        RF_NOTE = ("no live replica has C%d %s donor resends" % (rn, ARW)) if RF.get("leader") else \
+                  ("recipient lacks C%d %s donor resends" % (rn, ARW))
     elif kind == "self":
-        RF_NOTE = "new leader (was F1) has G%d %s no resend" % (rn, ARW)
+        RF_NOTE = "new leader (was F1) has C%d %s no resend" % (rn, ARW)
     elif kind == "peer":
-        RF_NOTE = "a follower has G%d %s fetched from it, no resend" % (rn, ARW)
+        RF_NOTE = "a follower has C%d %s fetched from it, no resend" % (rn, ARW)
     elif kind == "durable":
-        RF_NOTE = "G%d already committed %s no resend" % (rn, ARW)
+        RF_NOTE = "C%d already committed %s no resend" % (rn, ARW)
     elif kind == "partial":
-        RF_NOTE = "recipient has %d/%d slots of G%d %s donor resends the rest" % (
+        RF_NOTE = "recipient has %d/%d slots of C%d %s donor resends the rest" % (
             RF.get("durable", 0), RF.get("durable", 0) + RF.get("missing", 0), rn, ARW)
 RF_SHORT = None
 if RF_NOTE:
     # The panels put the consequence in parentheses rather than behind an arrow: the arrow was
     # the only one in the figure and read as a transition between two states, which is not what
     # the second line is (AqRaft 2026-11-22).
-    RF_SHORT = {"none": ("no replica has G%d" if RF.get("leader") else "recipient lacks G%d") % rn
+    RF_SHORT = {"none": ("no replica has C%d" if RF.get("leader") else "recipient lacks C%d") % rn
                         + "\n(donor resends)",
-                "self": "new leader has G%d\n(no resend)" % rn,
-                "peer": "a follower has G%d\n(fetched from it)" % rn,
-                "durable": "G%d committed\n(no resend)" % rn,
-                "partial": "recipient has part of G%d\n(donor resends the rest)" % rn}.get(RF["kind"])
+                "self": "new leader has C%d\n(no resend)" % rn,
+                "peer": "a follower has C%d\n(fetched from it)" % rn,
+                "durable": "C%d committed\n(no resend)" % rn,
+                "partial": "recipient has part of C%d\n(donor resends the rest)" % rn}.get(RF["kind"])
 yc = d.get("ycsb_kops") or []
 # The async relay of the last group ends after its DONE commits, so the window has to cover
 # it or the final bar is clipped by the frame (AqRaft 2026-11-22).
@@ -349,7 +362,7 @@ edges = [(TOTAL - b, TOTAL - a) for a, b in edges]
 # GLEG=1 puts a band above the panel naming the migration-group shades, for a figure whose
 # caption no longer explains them. Off by default: in a grid of panels one caption serves
 # all of them and the band would cost 0.20 in on each (AqRaft 2026-11-22).
-GLEG = _os.environ.get("GLEG", "0") not in ("0", "no", "")
+GLEG = _os.environ.get("GLEG", "0") not in ("0", "no", "") and not ALL_PAIRS
 LEG_IN = 0.20 if GLEG else 0.0   # legend band above the top panel (in)
 # SHOW_YCSB=0: the phase timeline alone, with no YCSB throughput panel under it. The panel's
 # height is given back to the figure rather than left blank, and the time axis moves up to the
@@ -466,7 +479,9 @@ def gname(n):
     """What a bar calls its migration group. With one pair in the figure the pair is implicit
     and the group's number is enough ("G3"). With all three on one axis the pair is what tells
     two bars of the same shade apart, so it leads the name ("B3")."""
-    return ("%s%d" % (_CUR_PAIR[0], n)) if (ALL_PAIRS and _CUR_PAIR[0]) else ("G%d" % n)
+    if ALL_PAIRS and _CUR_PAIR[0]:
+        return "C%d" % (globals().get("PAIR_OFF", {}).get(_CUR_PAIR[0], 0) + n)
+    return "C%d" % n
 
 
 def group_lab(n, a, b, h=None):
@@ -918,7 +933,7 @@ if ROW_LABELS and _os.environ.get("YLABEL", "1") not in ("0", "no", ""):
 # reclaim the space rather than leave it blank. `git log -S "fig.legend"` has the handles.
 if GLEG:
     from matplotlib.patches import Patch
-    _h = [Patch(facecolor=ROUND_COL[i][0], edgecolor="none", label="$G_%d$" % (i + 1))
+    _h = [Patch(facecolor=ROUND_COL[i][0], edgecolor="none", label="$C_%d$" % (i + 1))
           for i in range(len(ROUND_COL))]
     _bb = ax.get_position()
     fig.legend(handles=_h, loc="lower center", ncol=len(_h), frameon=False, fontsize=FS,

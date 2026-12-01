@@ -13,7 +13,7 @@ while the store keeps serving clients~\cite{slicer,shard-manager,akkio}.
 A cluster reacts to such spikes by moving data rapidly.
 Recent work has addressed the duration of a migration and the performance that clients
 observe while it is in progress~\cite{rocksteady,fulva,netmigrate}.
-These works, however, do not address replication.
+These works, however, do not carry the migration through the replication protocol.
 
 In production, every shard is
 replicated~\cite{dynamodb,dynamodb-atc22,cassandra-paper,bigtable,scaling-memcache}.
@@ -26,13 +26,13 @@ Two problems follow from that.
 First, replication is kept off the migration path.
 Making each migrating key-value pair durable during the migration is
 expensive~\cite{rocksteady}.
-Rocksteady~\cite{rocksteady} therefore defers re-replication, writing the migrated records to the target's
+Rocksteady~\cite{rocksteady} therefore defers re-replication, writing the migrated records to the recipient's
 recovery log only after all the data has moved.
-The copies are only postponed, and they still leave the target over one link, one copy for
+The copies are only postponed, and they still leave the recipient over one link, one copy for
 every backup that has to hold them.
 Second, migration and replication are treated as two independent actions, so a migration
 in flight is not covered by the guarantees that the replication protocol already provides
-and cannot provide atomicity.
+and cannot provide failure atomicity.
 The systems that do handle a crash during a migration use a separate recovery mechanism,
 independent of the one that already makes client writes
 durable~\cite{rocksteady,remus,squall}.
@@ -42,9 +42,9 @@ and replication form one integrated protocol rather than two mechanisms layered 
 of the other.
 The data moves from the donor shard group to the recipient shard group with a variant of
 chain replication~\cite{chain-replication} over RDMA~\cite{Infiniband-spec,lite-rdma,kvdirect}.
-We split the slots into \emph{migration groups}, and the replication of one group runs at the
+We split the slots into \emph{migration chunks}, and the replication of one chunk runs at the
 same time as the transfer of the next.
-The control actions of a migration (when a migration group starts moving, when its data
+The control actions of a migration (when a migration chunk starts moving, when its data
 has become durable, and when ownership changes hands) are appended to the replicated log
 and therefore follow the standard replication protocol.
 
@@ -53,7 +53,7 @@ and therefore follow the standard replication protocol.
   \centering
   \begin{subfigure}[b]{0.36\textwidth}
     \centering\topopanelfront{2}
-    \caption{migration separate from replication}
+    \caption{migration and replication are independent}
     \label{fig:topo-layered}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.36\textwidth}
@@ -63,20 +63,19 @@ and therefore follow the standard replication protocol.
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.26\textwidth}
     \centering\topoplot
-    \caption{time to a majority (model)}
+    \caption{time to transfer $k$ chunks}
     \label{fig:topo-model}
   \end{subfigure}
   \par\vspace{4pt}\topolegend
   \caption{Landing migrated data in a recipient shard group of $n = 5$.
   (a)~The recipient leader sends the data to each follower itself.
   (b)~Each replica forwards to its successor.
-  (c)~Time for the data to reach a majority of the recipient replicas against the number of
-  chunks $k$ (model).}
+  (c)~Time to transfer $k$ chunks (model).}
   \label{fig:topology}
 \end{figure*}
 
 \OurImplementation{} can therefore schedule migration in the manner of a transaction.
-Each migration group is handed over by committed log entries, so writes to its slots are
+Each migration chunk is handed over by committed log entries, so writes to its slots are
 served either by the donor or by the recipient.
 The crash of a donor or a recipient leader is recovered by replaying the log rather than by
 abandoning and restarting the transfer, so a migration tolerates the same failures as the
@@ -97,13 +96,12 @@ about 6\% under YCSB-B (95/5), and it raises the 99.9th percentile of the latenc
 In summary, this paper makes the following contributions.
 \begin{itemize}
 \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
-\item \textcolor{blue}{A migration protocol that is part of the replication protocol.
+\item A migration protocol that is part of the replication protocol.
 The control actions of a migration are entries in the replicated logs of the two shard
 groups, while the data stays off the log and moves along a chain of one-sided RDMA
-transfers that pipelines one migration group under the next.}
-\item \textcolor{blue}{A recovery that rolls forward from those entries.
-A newly elected leader resumes the group that was in flight, a migration never aborts, and
-a cluster-wide rebalance therefore needs no commit protocol across its pairs.}
+transfers that pipelines one migration chunk under the next.
+\item A recovery that rolls forward from those entries.
+A newly elected leader resumes the chunk that was in flight, and a migration never aborts.
 \end{itemize}
 
 The rest of the paper is organised as follows.

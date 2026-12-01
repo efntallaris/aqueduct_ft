@@ -87,7 +87,7 @@ SHOW_HANDOVER = os.environ.get("SHOW_HANDOVER", "1") not in ("0", "no", "")
 # are proportionally ~4x heavier: the commit rules then cut straight through the durations
 # they sit beside. Scale them with the canvas, with a floor so they stay visible in print.
 _LWS = 1.0 if WIDTH >= 6 else max(0.55, WIDTH / 13.0 * 2.2)
-LW_MAJ = float(os.environ.get("LW_MAJ") or 0) or 1.4 * _LWS   # group durable (recipient)
+LW_MAJ = float(os.environ.get("LW_MAJ") or 0) or 1.4 * _LWS   # chunk durable (recipient)
 LW_MIN = 1.0 * _LWS          # handover complete (donor NARROW)
 MS_V   = float(os.environ.get("MS_V") or 0) or \
          7.0 * (1.0 if WIDTH >= 6 else max(0.5, WIDTH / 13.0 * 2.0))
@@ -176,6 +176,7 @@ LANES = (["Donor to recipient\ntransfer", "Index update", "Chain replication", "
 # same thing the transfer lane above it already says, and a lane is a quarter of the height
 # of a figure this short (AqRaft 2026-11-20).
 LANE_KEYS = ["copy", "idx", "repl", "async"]
+LANE_KEYS_ALL = list(LANE_KEYS)
 _drop = {k for k in (os.environ.get("DROP_LANES") or "").replace(" ", "").split(",") if k}
 if _drop:
     _keep = [i for i, k in enumerate(LANE_KEYS) if k not in _drop]
@@ -282,7 +283,21 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
     d_of[id(rs)] = d
     rows = LANES + (["    %s  %s" % (ro, h) for h, ro in hosts] if SHOW_REPLICAS else [])
     nr = len(rows)
-    ypos = {name: nr - 1 - i for i, name in enumerate(rows)}
+    # Row pitch is per lane, not uniform. A lane whose rounds overlap is split into stacked
+    # tracks and needs more of the block than a single-track lane, which has slack it never
+    # uses. LANE_WT gives a weight per entry of LANE_KEYS (replica sub-rows always weigh 1),
+    # and the weights are normalised so the block keeps its total height.
+    _wt_env = [float(x) for x in (os.environ.get("LANE_WT") or "").replace(" ", "").split(",") if x]
+    _wt = ([_wt_env[LANE_KEYS_ALL.index(k)] for k in LANE_KEYS]
+           if len(_wt_env) == len(LANE_KEYS_ALL) else [1.0] * len(LANES))
+    _wt += [1.0] * (len(rows) - len(_wt))
+    _wt = [w * len(rows) / sum(_wt) for w in _wt]          # keep the block height unchanged
+    _edge, _ctr = 0.0, []
+    for w in _wt[::-1]:                                     # rows are drawn bottom-up
+        _ctr.append(_edge + w / 2.0); _edge += w
+    _ctr = _ctr[::-1]
+    ypos = {name: _ctr[i] for i, name in enumerate(rows)}
+    hpos = {name: _wt[i] for i, name in enumerate(rows)}    # the pitch each lane was given
     lbl_of = {h: "    %s  %s" % (ro, h) for h, ro in hosts}
     chain_spans, lane_spans = [], {}
     for k, r in enumerate(rs):
@@ -341,7 +356,7 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
             ax.plot([commit, commit], [-.45, nr - .30], color=COMMIT, lw=LW_MAJ,
                     ls=(0, (5, 3)), zorder=1, solid_capstyle="butt")
             ax.plot([commit], [nr - .17], marker="v", ms=MS_V, color=COMMIT, zorder=6, clip_on=False)
-            ax.text(commit, nr + .02, "G%d" % (k + 1), ha="center", va="bottom",
+            ax.text(commit, nr + .02, "C%d" % (k + 1), ha="center", va="bottom",
                     fontsize=FS_SM - .5, color=COMMIT, zorder=7, clip_on=False)
         if SHOW_HANDOVER and r["done"] is not None and commit is not None and r["done"] > commit + .015:
             ax.axvline(r["done"], color=COMMIT, lw=LW_MIN, ls=(0, (1.5, 2.5)), alpha=.55,
@@ -356,7 +371,11 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
             else: tracks[t] = b
             placed.append((k, a, b, t))
         n = max(1, len(tracks))
-        full, y0 = BAR_H, ypos[lane]
+        _pitch = hpos.get(lane, 1.0)
+        # A lane carries its extra pitch as room for its TRACKS, not as a fatter bar: a
+        # single-track lane keeps the default thickness however much pitch it was given,
+        # so the bars read as one family across the two blocks.
+        full, y0 = (BAR_H * _pitch if n > 1 else min(BAR_H, BAR_H * _pitch)), ypos[lane]
         h = full / n
         # AqRaft 2026-11-20: a lane whose rounds overlap is split into n stacked tracks, so
         # each bar is only BAR_H/n tall. Chain replication at five replicas needs three
@@ -365,7 +384,7 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
         # Row pitch is 1.0 and BAR_H leaves slack, so let a split lane borrow it and keep
         # each track at MIN_TRACK where that fits.
         if n > 1 and h < MIN_TRACK:
-            full = min(0.96, MIN_TRACK * n)
+            full = min(0.96 * _pitch, MIN_TRACK * n)
             h = full / n
         for k, a, b, t in placed:
             # one track: unchanged. Several: stacked top-down, so the earliest group is on top
@@ -395,7 +414,7 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
                 # A label written beside a bar often lands on the NEXT group's bar rather
                 # than on white (the lanes overlap), so give it a thin light halo: dark ink
                 # stays readable on the page and on a mid-grey fill alike.
-                ax.text(b + .04, yy, "G%d  %.2f%s" % (k + 1, b - a, BAR_UNIT), ha="left", va="center",
+                ax.text(b + .04, yy, "C%d  %.2f%s" % (k + 1, b - a, BAR_UNIT), ha="left", va="center",
                         color=LABEL_INK, fontsize=FS_SM - 1, zorder=7,
                         path_effects=[pe.withStroke(linewidth=1.8, foreground="#ffffff")])
 
@@ -424,7 +443,7 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
         for xe in (a2, b):
             ax.plot([xe, xe], [yb - .055, yb + .055], color=COMMIT, lw=1.2, zorder=6,
                     clip_on=False)
-    ax.set_yticks(range(nr)); ax.set_yticklabels(rows[::-1], fontsize=FS)
+    ax.set_yticks([ypos[r] for r in rows]); ax.set_yticklabels(rows, fontsize=FS)
     ax.tick_params(axis="y", length=0)      # the bars mark the lanes; the dashes only add ink
     if not ylabels:
         # the panels share a y axis, so blanking the labels here would blank them on the
@@ -455,7 +474,7 @@ def draw(ax, rs, hosts, title, note, d, bottom=False, ylabels=True):
             # groups and not the whole cluster's twelve. Said "all groups done" at first, which
             # a reader takes for the whole migration (AqRaft 2026-11-22).
             ax.text((_a + _b) / 2, _y + .10,
-                    "four groups to majority: %.2f s" % (_b - _a),
+                    "four chunks to majority: %.2f s" % (_b - _a),
                     ha="center", va="bottom", fontsize=FS_SM, color=COMMIT, zorder=7,
                     clip_on=False)
     if PER_BLOCK_X or PROP_W:
@@ -548,11 +567,11 @@ if SHOW_YCSB:
         ax.grid(True, axis="x", color="#c9cdd0", ls=":", lw=.7)
     ax.set_axisbelow(True)
 
-HANDLES = ([Patch(fc=SHADE[i], label="G%d" % (i + 1)) for i in range(4)] +
+HANDLES = ([Patch(fc=SHADE[i], label="C%d" % (i + 1)) for i in range(4)] +
            ([Line2D([], [], color=COMMIT, lw=1.2, marker="|", ms=7, mew=1.2,
                     label="two groups committing at once")] if SHOW_OVERLAP else []) +
            [
-            Line2D([], [], color=COMMIT, lw=LW_MAJ, ls=(0, (5, 3)), label="group durable at the recipient"),
+            Line2D([], [], color=COMMIT, lw=LW_MAJ, ls=(0, (5, 3)), label="chunk durable at the recipient"),
             ] + ([Line2D([], [], color=COMMIT, lw=LW_MIN, ls=(0, (1.5, 2.5)), alpha=.55,
                     label="handover complete (donor NARROW)")] if SHOW_HANDOVER else []) +
            ([Line2D([], [], color=SHADE[1], marker="|", ms=15, mew=3.0, ls="none",

@@ -12,7 +12,7 @@ efficiency.
 Section~\ref{sec:eval-sota} also measures what replication costs in steady state.
 
 
-\paragraph{Moving data efficiently.}
+\paragraph{Moving data efficiently}
 Consider the two topologies of Fig.~\ref{fig:topology} moving $B$ bytes into a
 recipient shard group of $n$ replicas, over links that each carry $R$ bytes per second, so
 that one link moves all of them in $B/R$.
@@ -37,10 +37,10 @@ With $k=1$ the chain has moved the work from the leader's uplink onto the follow
 uplinks, but only one link is busy at any moment, so it is no faster.
 
 Splitting the transfer allows the two paths to be used at the same time.
-If the slots are divided into $k$ migration groups of $B/k$ bytes each, the recipient
-leader starts the chain replication of one group while the donor transfers the next.
+If the slots are divided into $k$ migration chunks of $B/k$ bytes each, the recipient
+leader starts the chain replication of one chunk while the donor transfers the next.
 The $k$ transfers occupy the donor's link for $B/R$ in total, and the data becomes
-durable on a majority when the chain of the last group finishes,
+durable on a majority when the chain of the last chunk finishes,
 \begin{equation}
   T_{\mathrm{chain}}(k) = \frac{B}{R} + \frac{n-1}{2}\,\frac{B}{kR}.
   \label{eq:chain}
@@ -55,7 +55,7 @@ $2B/R$ for $n = 5$, regardless of how finely the transfer is split.
 
 
 
-\paragraph{Migration should be executed as a transaction.}
+\paragraph{Migration should be executed as a transaction}
 A cluster-wide rebalance consists of a set of pairwise migrations, each between one donor
 and one recipient shard group.
 A single migration spans $2n$ replicas and is typically started when a shard is already
@@ -76,15 +76,15 @@ The log records nothing about what has already moved, so a newly elected leader 
 state to resume from, and a migration that is nearly complete must still be abandoned.
 Rocksteady~\cite{rocksteady}, for example, hands ownership to the recipient at the start
 and defers re-replicating the migrated records.
-If either side crashes it returns ownership to the source and recovers the source from the
+If either side crashes it returns ownership to the donor and recovers the donor from the
 logs of both servers, which is more expensive than a normal recovery.
 
 \OurImplementation{} uses both paths (Fig.~\ref{fig:topology}).
 The data moves along the data path, and the control actions of the migration are entries on
 the replication path, which is what makes a migration transactional.
 \textcolor{blue}{A rebalance of the whole cluster is a set of such pairwise migrations.
-None of them can abort once the transaction start commit has committed, so they do not
-need a commit protocol over them~\cite{gray-reuter}.
+A migration cannot abort once its transaction start entry is committed, so a rebalance
+needs no commit protocol over its migrations.
 The coordinator only has to remember the plan and ask a migration that has not finished to
 move on.}
 The next section presents the protocol that achieves both properties.
