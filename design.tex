@@ -172,14 +172,23 @@ A newly elected leader knows from its own flag whether it holds the data, and on
 
 Fig.~\ref{fig:migration_flow} shows the migration of one group.
 The donor leader starts it by committing \texttt{START($G_i$)} to the replication log, making the migration intent durable~(step~\mstep{1}).
+\textcolor{blue}{\texttt{START($G_i$)} is also the write fence.
+From the moment it commits, the donor leader refuses writes for the slots of $G_i$, and
+because the fence is an entry in the donor's own log, a newly elected donor leader applies
+the same rule to every group that carries \texttt{START($G_i$)} without
+\texttt{DONE($G_i$)}.
+The slots of $G_i$ therefore take no write between that commit and the commit of
+\texttt{TXN\_START($G_i$)} at the recipient, which is one RPC and one commit apart, and no
+two leaders ever accept a write for the same slot.}
 It then scans the blocks of the slots of $G_i$ from its slot table and registers them with its RNIC, unless they are already registered out of the migration path (e.g.\ at block allocation, or as part of one memory region that covers the whole address space of the key-value store).
 
 \emph{Leader-to-Leader} phase follows. The donor leader starts by sending \texttt{prepare} rpc to the recipient leader, which allocates the landing buffers for $G_i$, the memory that will hold the migrated blocks, and registers them with the RNIC as Memory Regions (MRs).
 Because the allocation and the registration can take place out of the migration path, the recipient only replies with memory regions that are already registered.
 The recipient leader then commits \texttt{TXN\_START($G_i$)} to the log.
 Once it commits, the leader replies to the donor with the memory regions, namely their addresses, sizes, and access keys (RKeys)~\cite{Infiniband-spec}~(step~\mstep{2}).
-From this point, writes to $G_i$ are directed to the recipient shard group.
-The donor leader finishes the writes to $G_i$ that are already in progress, and writes are stopped on the donor leader for keys belonging to $G_i$.
+From this point, writes to $G_i$ are served by the recipient shard group.
+\textcolor{blue}{The donor had already drained the writes that were in progress when
+\texttt{START($G_i$)} committed.}
 The blocks that are about to be transferred become immutable.
 From this point \OurImplementation{} keeps tombstones for deletes.
 Using the memory region pointers and the RKeys, the donor issues one-sided RDMA writes for the blocks of $G_i$ and then sends an \texttt{RDMA\_DONE} RPC to the recipient leader~(step~\mstep{3}).
@@ -209,7 +218,10 @@ The KVS keeps a dictionary-like index with pointers to the key-value pairs, whic
 Because new writes for $G_i$ go to the recipient leader during the migration, the migrating buffers contain older versions of those keys.
 Index update detects and discards such stale entries, keeping only the most recent values of the keys (by not allowing index update threads to update the index if the key already exists, since that key was modified during the transfer).
 The recipient leader and its replicas also keep tombstones for keys that have been deleted while \texttt{TXN\_START($G_i$)} is active, and the index update skips keys that have a tombstone.
-The tombstones of $G_i$ are removed once the index update for $G_i$ finishes.
+\textcolor{blue}{The tombstones of $G_i$ are removed only after
+\texttt{TRANSFER\_DURABLE($G_i$)} commits, and not when the index update finishes.
+A leader that crashes in between therefore leaves them in place, and the index update that
+the new leader runs again still skips the keys that were deleted.}
 
 \subsection{Serving client requests during migration}
 \label{sec:serving-during-migration}

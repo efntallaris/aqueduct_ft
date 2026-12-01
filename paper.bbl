@@ -1,10 +1,5 @@
 \begin{thebibliography}{10}
 
-\bibitem{redis-atomic-slot-migration}
-Cluster migration.
-Accessed 2026-11-30.
-https://redis.io/docs/latest/commands/cluster-migration/.
-
 \bibitem{redis}
 Redis.
 Accessed 2026-11-30.
@@ -48,11 +43,6 @@ Sean Barker, Yun Chi, Hyun~Jin Moon, Hakan Hacig\"{u}m\"{u}\c{s}, and Prashant S
 ``Cut me some slack'': Latency-aware live migration for databases.
 In {\em Proceedings of the 15th International Conference on Extending Database Technology (EDBT '12)}, pages 432--443, 2012.
 
-\bibitem{hoard_paper}
-Emery~D. Berger, Kathryn~S. McKinley, Robert~D. Blumofe, and Paul~R. Wilson.
-Hoard: A scalable memory allocator for multithreaded applications.
-In {\em Proceedings of the Ninth International Conference on Architectural Support for Programming Languages and Operating Systems}, ASPLOS IX, page 117–128, New York, NY, USA, 2000. Association for Computing Machinery.
-
 \bibitem{bigtable}
 Fay Chang, Jeffrey Dean, Sanjay Ghemawat, Wilson~C. Hsieh, Deborah~A. Wallach, Mike Burrows, Tushar Chandra, Andrew Fikes, and Robert~E. Gruber.
 Bigtable: A distributed storage system for structured data.
@@ -93,11 +83,6 @@ Aaron~J. Elmore, Vaibhav Arora, Rebecca Taft, Andrew Pavlo, Divyakant Agrawal, a
 Squall: Fine-grained live reconfiguration for partitioned main memory databases.
 In {\em Proceedings of the 2015 ACM SIGMOD International Conference on Management of Data}, pages 299--313, 2015.
 
-\bibitem{jemalloc}
-Jason Evans.
-A scalable concurrent malloc(3) implementation for freebsd.
-In {\em Proc. of the bsdcan conference, ottawa, canada}, 2006.
-
 \bibitem{memc3}
 Bin Fan, David~G. Andersen, and Michael Kaminsky.
 {MemC3}: Compact and concurrent {MemCache} with dumber caching and smarter hashing.
@@ -117,11 +102,6 @@ In {\em 2019 38th Symposium on Reliable Distributed Systems (SRDS)}, pages 83--8
 Dongxu Huang, Qi Liu, Qiu Cui, Zhuhe Fang, Xiaoyu Ma, Fei Xu, Li Shen, Liu Tang, Yuxing Zhou, Menglong Huang, Wan Wei, Cong Liu, Jian Zhang, Jianjun Li, Xuelian Wu, Lingyu Song, Ruoxi Sun, Shuaipeng Yu, Lei Zhao, Nicholas Cameron, Liquan Pei, and Xin Tang.
 {TiDB}: A {Raft}-based {HTAP} database.
 {\em Proceedings of the VLDB Endowment}, 13(12):3072--3084, 2020.
-
-\bibitem{tcmalloc}
-A.H. Hunter, Chris Kennelly, Paul Turner, Darryl Gove, Tipp Moseley, and Parthasarathy Ranganathan.
-Beyond malloc efficiency to fleet efficiency: a hugepage-aware memory allocator.
-In {\em 15th {USENIX} Symposium on Operating Systems Design and Implementation ({OSDI} 21)}, pages 257--273. {USENIX} Association, July 2021.
 
 \bibitem{remus}
 Junbin Kang, Le Cai, Feifei Li, Xingxuan Zhou, Wei Cao, Songlu Cai, and Daming Shao.
