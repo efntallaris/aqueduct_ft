@@ -401,14 +401,13 @@ buffers from the start.
 
 Missing async replications in crashes S1, S3, S4, S5 and S6 are due to the shard group going down to two nodes, which is the majority.
 
-\textcolor{blue}{We also check that the migration is correct, not only that it finishes.
-Each run records what the clients did, about 240k operations on 200 keys, and we replay that
-record through a linearizability checker.
-The no-fault run and the six crash runs all pass, with no violation, no lost write and no
-stale read.
-We also check the state after each run.
-The replicas of a shard group hold the same data, the followers index the migrated slots as
-the leader does, and no key is missing.}
+\textcolor{blue}{We check correctness.
+Each run logs about 240k client operations on 200 keys, which we replay through a
+linearizability checker.
+The failure-free run and the six crash runs all pass, with no violation, no lost write and
+no stale read.
+After each run the replicas of a shard group hold the same data, the followers index the
+migrated slots as the leader does, and no key is missing.}
 
 Across six different crash points no migration aborts and no migration group is
 lost. Every run completes, the protocol recovers within 3.4s of the crash, and the
