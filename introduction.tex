@@ -104,10 +104,6 @@ transfers that pipelines one migration group under the next.}
 \item \textcolor{blue}{A recovery that rolls forward from those entries.
 A newly elected leader resumes the group that was in flight, a migration never aborts, and
 a cluster-wide rebalance therefore needs no commit protocol across its pairs.}
-\item \textcolor{blue}{An evaluation on a 12-node RDMA cluster.
-Replication leaves the duration of a migration unchanged at three replicas and costs 6\% to
-11\% of the steady-state throughput, every migration completes across six crash points and
-recovers within 3.4s, and the client history stays linearizable in all of them.}
 \end{itemize}
 
 The rest of the paper is organised as follows.
