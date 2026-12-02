@@ -1,47 +1,42 @@
 \section{Motivation}
 \label{sec:motivation}
-Elastic scaling moves data between replicated groups of servers while they keep serving
+Elastic scaling of KVSs requires moving data between replicated groups of servers while simultaneously serving
 clients~\cite{slicer,shard-manager,akkio}.
-We consider key-value stores that partition their key space into slots~\cite{redisclusterconfig}, each held by
-a shard group of $n$ replicas (Section~\ref{sec:fault-model}).
-A migration moves a set of slots from a \emph{donor} shard group to a \emph{recipient} shard
-group (Section~\ref{sec:migration-protocol}).
-Below we examine the two properties such a migration must provide, efficiency and failure
-atomicity.
-\paragraph{Moving data efficiently}
-Consider the two topologies of Fig.~\ref{fig:topology} moving $B$ bytes into a recipient shard group of $n$ replicas, over links of bandwidth $R$ bytes per second. The data is durable once a majority of the replicas holds it, which is the leader and the $(n-1)/2$ followers of the shard group.
+Recall that KVSs partition their key space into {\em slots}~\cite{redisclusterconfig}, each assigned to
+a distinct replica-group of $n$ nodes, called a {\em shard group} (Section~\ref{sec:fault-model}).
+A data migration moves a set of slots from a \emph{donor} shard group to a \emph{recipient} shard
+group (Section~\ref{sec:migration-protocol}).  KVS should aim to achieve both {\em efficiency} and {\em failure atomicity} during data migrations.
 
-In both topologies the donor leader first writes the data into the recipient leader at $B/R$ time.
-In the layered topology (Fig.~\ref{fig:topo-layered}), the recipient leader then sends a copy of the data to all the followers in the shard group from a single link thus:
+\paragraph{Goal 1: Moving data efficiently}
+In a data migration a donor generally aims to move $B$ bytes into a recipient shard group of $n=2f+1$ replicas, over links of bandwidth $R$ bytes/second (Fig.~\ref{fig:topology}(a)). The data becomes durable once a majority of replicas holds it (e.g., the leader and the $f$ followers of the shard group.  In general, the data takes $B/R$ time to get from the donor to the recipient leader.
+%=(n-1)/2
+In the standard topology of Fig.~\ref{fig:topo-layered}), the recipient leader sends a copy of the data to the followers in the shard group from a single link thus data migration takes time 
 \begin{equation}
-  T_{\mathrm{layered}} = \frac{B}{R} + \frac{n-1}{2}\,\frac{B}{R}.
+  T_{\mathrm{standard}} = \frac{B}{R} + f\frac{B}{R} = (f+1)\frac{B}{R}.
   \label{eq:layered}
 \end{equation}
-In the chain (Fig.~\ref{fig:topo-chain}), the leader sends the data only once to its successor~\cite{chain-replication}, and the successor propagates the data to the rest of the chain.
-If a replica waits for $B$ bytes to arrive before forwarding, then $(n-1)/2$ hops after the leader
-run one after another. As a result the chain has no benefit, since with $k=1$ only one link is busy at any moment.
-On the other hand splitting the transfer into $k$ migration chunks $C_1,\dots,C_k$ of $B/k$ bytes each, the recipient leader starts the chain replication of one chunk while the donor transfers the next.
-The recipient leader sends $C_i$ as soon as it has been received,
-and the donor leader starts sending $C_{i+1}$ over the link at the same moment.
-Every chunk after the first reaches the recipient leader while the chunk before
-is in the chain, and the same holds for the donor's link and the followers' links.
+
+\OurImplementation{} proposes improving the efficiency of data transfer in migration by splitting the transfer into chunks and propagating them between replicas over a chained-replication pattern, visualized in Fig.~\ref{fig:topo-chain}. 
+In such case, the recipient leader sends the data only once to its successor, which forwards it to the rest of the chain.
+%If a replica waits for $B$ bytes to arrive before forwarding, then $f$ hops after the leader run one after another. As a result the chain has no benefit, since with $k=1$ only one link is busy at any moment.
+To allow for simultaneous use of multiple links, \OurImplementation{} splits the transfer into $k$ migration chunks $C_1,\dots,C_k$ of $B/k$ bytes each, over the entire data path (between leaders, as well as between replicas in the recipient shard group).
+The recipient leader sends $C_i$ as soon as it has been received it,
+while the donor leader starts sending $C_{i+1}$ over the link at the same time.
+%Every chunk after the first reaches the recipient leader while the chunk before is in the chain, and the same holds for the donor's link and the followers' links.
 As a result splitting the transfer into migration chunks allows the followers' links to be used while the recipient leader receives chunks from the donor, allowing the transfer to be pipelined.
-For $k$ transfers, the donor's link is occupied for $B/R$ time, and the data becomes
-durable on a majority when the last chunk $C_k$ has arrived:
+The data still takes time B/R to get from donor to recipient leader, but only $f$ hops of the last chunk $C_k$ are needed to make the data durable on a majority of replicas:
 \begin{equation}
-  T_{\mathrm{chain}}(k) = \frac{B}{R} + \frac{n-1}{2}\,\frac{B}{kR}.
+  T_{\mathrm{chain}}(k) = \frac{B}{R} + f\frac{B}{kR} = \frac{(k+f)B}{kR}.
   \label{eq:chain}
 \end{equation}
-At $k=1$ Eq.~\eqref{eq:chain} reduces to Eq.~\eqref{eq:layered}, and the time to a majority
+At $k=1$, Eq.~\eqref{eq:chain} reduces to Eq.~\eqref{eq:layered}, but the time to commit at a majority
 decreases as $k$ grows (Fig.~\ref{fig:topo-model}).
-The layered topology does not change with $k$, while the chain tends to $B/R$, the time to
-send the data over one link once.
-An efficient migration therefore needs a chain and a transfer that is split into chunks.
-A migration is then a sequence of chunk transfers rather than a single one, and every chunk
-has to be made durable on its own.
+%The layered topology does not change with $k$, while the chain tends to $B/R$, the time to send the data over one link once.
+\OurImplementation{} relies on these principles to achieve efficient data migration through a replication protocol.
+%A migration is then a sequence of chunk transfers rather than a single one, and every chunk has to be made durable on its own.
 
-\paragraph{Migration should be executed as a transaction}
-A migration of a chunk spans $2n$ replicas and is typically triggered when a shard is already overloaded~\cite{rocksteady,squall}. If the migration protocol does not handle crashes, a crash can leave the cluster inconsistent. A slot may end up owned by both shard groups or by neither.
+\paragraph{Goal 2: Migrations should be failure-atomic}
+Migration of a chunk spans $n$ replicas and is typically triggered when a node (replica group) is overloaded~\cite{rocksteady,squall}. If the migration protocol cannot handle process crashes, this can leave a migration in an intermediate state where a slot may end up owned by both shard groups or neither.
 If ownership is transferred early to the recipient, upon crash the clients read from a
 recipient that does not hold the keys yet, so a key that exists is reported as
 missing~\cite{albatross}.
@@ -59,4 +54,4 @@ logs of both servers, which is more expensive than a normal recovery.
 In both cases the state of the migration lives outside the replication path, so a crash
 costs either the migration itself or a recovery heavier than the store's own.
 
-The next section presents the protocol that achieves both properties.
+We next describe the \OurImplementation{} protocols that achieve both properties.
