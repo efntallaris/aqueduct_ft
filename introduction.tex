@@ -2,79 +2,59 @@
 \label{sec:introduction}
 
 Modern data centers serve much of their data from distributed key-value stores
-(KVSs)~\cite{mica,memc3}.
-In key-value stores, workloads change fast, and during load spikes the capacity of the
+(KVSs)~\cite{mica,memc3,dynamodb,dynamodb-atc22,cassandra-paper,bigtable}.
+In KVS, workloads change fast, and during load spikes the capacity of the
 store must rapidly increase~\cite{incremental-elasticity}.
-Adding new nodes raises the capacity, but a new node is idle until data is on it.
-Thus shards of the key space, namely slots~\cite{redisclusterconfig},
-tokens~\cite{karger-consistent-hashing,dynamodb}, are redistributed across nodes, while the
-store serves clients~\cite{slicer,shard-manager,akkio}.
-The store reacts to such spikes by moving data rapidly.
-Recent work has addressed the performance of
-migration~\cite{rocksteady,fulva,netmigrate}, however such techniques are not integrated
-tightly with the replication.
+Adding new nodes raises the capacity, but a new node is idle until data is moved to it.
+This typically happens by redistributing {\em shards} (also known as {\em slots}~\cite{redisclusterconfig} or
+{\em tokens}~\cite{karger-consistent-hashing,dynamodb},) of the key space across nodes in an online manner, as the
+KVS serves clients~\cite{slicer,shard-manager,akkio}.
 
-Even though such stores use
-replication~\cite{dynamodb,dynamodb-atc22,cassandra-paper,bigtable,scaling-memcache}, by
-some type of leader-based protocol such as Raft~\cite{raft}, the migration works as a
-separate task rather than utilizing it to provide transactional migration.
-As a result migrations abort when either donor or recipient
-crashes~\cite{rocksteady,remus,squall}.
+Data migration in KVSs has been a focus of research in recent years~\cite{rocksteady,fulva,netmigrate}, however less attention has been placed on the impact of data replication on migration performance.  KVS data replication~\cite{dynamodb,dynamodb-atc22,cassandra-paper,bigtable,scaling-memcache} typically performed via a linearizable replication protocol (LRP)~\cite{raft} is independent and agnostic to data migration taking place.  
+As a result the performance of data migrations is impacted significantly in replicated setups.  Additionally, the progress state of a data migration is not reliably maintained; as such, when either of the nodes involved crashes, data migration may be left in an intermediate state~\cite{rocksteady,remus,squall}.
 
-In this paper, we present \OurImplementation{}, a migration protocol that utilizes the
-store's replication to form one integrated protocol, and being able to recover from
-failures.
-Data moves from donor shard group to recipient shard group and to the recipient replicas
-thereafter by a form of chain replication over RDMA~\cite{Infiniband-spec}.
-The sharding of the store is split into chunks, to pipeline chunk transfers on different
-links.
-The control actions related to the migration of a chunk are appended to the replicated log
-of the leader-based protocol.
-As a result \OurImplementation{} is able to recover upon crash of either side (donor or
+In this paper, we present \OurImplementation{}, a distributed KVS that integrates data migration with data replication, for efficiency and robustness.  
+\OurImplementation{} enriches a data-migration protocol between a {\em donor} and a {\em recipient} replica-group, with three key capabilities: 1) A chain-replication-based bulk-data-optimized RDMA data path that bypasses the standard data-replication data path of typical LRPs.  Migrated data (which are typically transfered in bulk, for high performance) moves from leader of the replica group to the followers using RDMA~\cite{Infiniband-spec} in a chain-replicated manner. 2) Spliting the overal transfer into chunks allows for pipelining on different links; 3) Reliable recording of the migration protocol's progress using the standard LRP, allowing for recovery and eventual completion of the data migration. \OurImplementation{} is able to recover upon crash of either side (donor or
 recipient leader) by replaying the migration's actions from the replicated log, rather than
 aborting the migration completely.
+As a result of these enhancements, \OurImplementation{} turns a LRP to being migration-aware and performance-optimized for bulk data transfers, while also being able to recover from failures.
 
 \input{illustrations/topology.tex}
 \begin{figure*}[t]
   \centering
   \begin{subfigure}[b]{0.36\textwidth}
     \centering\topopanelfront{2}
-    \caption{migration and replication are independent}
+    \caption{Migration uses the standard replication path}
     \label{fig:topo-layered}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.36\textwidth}
     \centering\topopanelfront{3}
-    \caption{migration integrated with replication}
+    \caption{Migration uses a chain-replication data bypass}
     \label{fig:topo-chain}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.26\textwidth}
     \centering\topoplot
-    \caption{time to a majority}
+    \caption{Time to commit migration data}
     \label{fig:topo-model}
   \end{subfigure}
   \par\vspace{4pt}\topolegend
-  \caption{Landing migrated data in a recipient shard group of $n = 5$.
+  \caption{Moving migration data in a recipient shard group for $n = 5$.
   (a)~The recipient leader sends the data to each follower itself.
   (b)~Each replica forwards to its successor.
-  (c)~Time for the data to reach a majority of the recipient replicas against the number of
-  chunks $k$ (model).}
+  (c)~Time for data to reach a majority of replicas vs. number of
+  chunks $k$}
   \label{fig:topology}
 \end{figure*}
 
-This paper makes the following contributions.
+This paper makes the following contributions:
 \begin{itemize}
 \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
-\item A migration protocol that is part of the replication protocol.
-The control actions of a migration are entries in the replicated logs of the two shard
-groups, while the data stays off the log and moves along a chain of one-sided RDMA
-transfers that pipelines one migration chunk under the next.
-\item A recovery that rolls forward from those entries.
-A newly elected leader resumes the chunk that was in flight, and a migration never aborts.
-\end{itemize}
-
-In our experiments, \OurImplementation{} can move 65GB of data in 7.09s while the clients do
+\item \OurImplementation{} integrates the data migration and replication protocols for efficiency and robustness.
+Migrated data is transferred over an efficient data-path using one-sided RDMA, separate from the replication protocol's standard data path, achieving high-speed pipelined data trasnfers over the network.  
+\item 
+\OurImplementation{} reliably records the progress of data migration, making it recoverable and failure-atomic.  After a leader crash the recovery of a recipient replica-group, a newly elected leader resumes data transfers and eventually completes a data migration (as long as a majority of replicas survive).
+\item In our experiments, \OurImplementation{} can move 65GB of data in 7.09s while the clients do
 not see any impact in throughput nor latency.
-
 Rocksteady~\cite{rocksteady} loses 70\% of its throughput on both YCSB-A and YCSB-B
 workloads, while the migration takes 80 and 81 seconds.
 On the other hand, \OurImplementation{} has no measurable impact.
@@ -84,8 +64,11 @@ than the failure-free case.
 Fault tolerance costs 6\% to 11\% of the steady-state throughput, and raises the tail latency
 by 30\% compared to \OurAblation{}.
 
-The rest of the paper is organised as follows.
-Section~\ref{sec:motivation} our motivation.
-Section~\ref{sec:protocol} \OurImplementation{} protocol,
-Section~\ref{sec:implementation} describes the implementation, and
-Section~\ref{sec:evaluation} presents the evaluation.
+\end{itemize}
+
+
+The rest of the paper is organized as follows:
+Section~\ref{sec:motivation} motivates our work.
+Section~\ref{sec:protocol} describes the \OurImplementation{} protocols at a high level and 
+Section~\ref{sec:implementation} describes the implementation in more detail. 
+Section~\ref{sec:evaluation} presents our evaluation of \OurImplementation{}.  Section~\ref{sec:related} discusses related work and Section~\ref{sec:conclusion} presents our conclusions.
