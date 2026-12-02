@@ -1,15 +1,13 @@
-\section{Conclusion}
+\section{Conclusions}
 \label{sec:conclusion}
 
-\OurImplementation{} integrates data migration with the replication protocol.
-The control actions of a migration are entries in the logs of the donor and the recipient.
-The data itself stays off the log.
-It moves along a chain of RDMA transfers whose hops overlap, so replication adds no time to
-the migration.
+\OurImplementation{} improves on the efficiency and robustness of replicated-data migration through enhancements applicable to standard linearizable replication protocols for achieving pipelined bulk-data transfers and for restarting the data-migration process from an intermediate state after a crash failure.  As a result, data migrations in replicated KVSs are now nearly as efficient as those of non-replicated data, and are guaranteed to complete despite occasional failures.  
 
-\OurImplementation{} moves 65GB in 7.09s at three replicas per shard group.
+Our experiments demonstrate that \OurImplementation{} moves 65GB of data in 7.09s at three replicas per shard group.
 The fault tolerance protocol costs at most 11\% of the steady-state throughput, and it is
 the tail of the latency that pays most, 27\% to 30\% at the 99.9th percentile.
 Across six crash points every migration completes, recovering within 3.4s and finishing at
-most 3s later than a failure-free run, and most of that delay is failure detection.
-Recovery is forward-only, so a crash repeats at most the chunk that was in flight.
+most 3s later than a failure-free run, and most of that delay is due to failure detection.
+%Recovery is forward-only, so a crash repeats at most the chunk that was in flight.
+
+The impact of \OurImplementation{} is significant, as it allows data rebalancing actions in replicated KVSs that preserve the performance allowed by high-speed network links and multi-core CPUs, avoiding penalties that replication protocols pose today.
