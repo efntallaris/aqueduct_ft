@@ -1,4 +1,4 @@
-\section{Implementation}
+\section{Implementation details}
 \label{sec:implementation}
 
 \OurImplementation{} is built on an existing store, and three parts of the protocol take
@@ -85,8 +85,8 @@ There are two possible orders of insertion:
 \end{itemize}
 
 
-A third case is the following sequence being presented to the index: $(K,V')$, $del(k)$, $(K,V)$.
-In this case $del(k)$ leaves a tombstone after deleting $(K,V')$. The tombostone suffices to reject $(K,V)$, which is an older version.
+A third case is the following sequence being presented to the index: $(K,V')$, $del(K)$, $(K,V)$.
+In this case $del(K)$ leaves a tombstone after deleting $(K,V')$. The tombostone suffices to reject $(K,V)$, which is an older version.
 
 The tombstones are synchronised through the log as well, so every replica of the recipient
 shard group holds the same ones, and a newly elected leader finds the tombstones of $C_i$
