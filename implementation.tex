@@ -42,22 +42,4 @@ exclusively.
 \label{sec:chain-replication}
 
 The recipient leader replicates $C_i$ to the rest of the followers in the shard group using chain replication~\cite{chain-replication} over RDMA, while the index update of $C_i$ is executing (Section~\ref{sec:index_updating}).
-Each replica that has received the data forwards it to its successor and signals the forwarding with a \texttt{CHAIN\_DONE} message~(step~\mstep{4}).
-The chain is built before the migration starts, off the migration path, with the replicas in random order.
-The leader writes the data to the first replica in the chain.
-
-\paragraph{Chain repair}
-Each replica in the chain keeps a timeout for its successor.
-The timeout starts when the replica forwards $C_i$ to its successor, and stops when the successor acknowledges holding $C_i$.
-A replica also drops the timeout as soon as it learns that it is no longer the predecessor of that successor, so a repair that is already under way is not triggered a second time.
-If the timeout expires, the replica reports it to the leader in its next reply to the leader's \texttt{AppendEntries} messages.
-The leader then moves the successor to the end of the chain.
-The closest replica ahead of the dead replica that holds $C_i$ forwards the data to the next one in the new chain order.
-If no replica ahead of it holds $C_i$, the leader forwards the data itself.
-Since the buffers of $C_i$ do not change during the transfer, the forwarding replica sends all of $C_i$ again and keeps no record of what it sent before.
-When an RDMA connection to a successor breaks, the replica reports it on its next \texttt{AppendEntries} reply without waiting for the transfer timeout.
-The leader discards the broken link and reconnects the reporting node to the one that follows the skipped replica.
-The skipped node is appended at the end of the chain.
-When a crashed replica rejoins, it reports a cleared flag and the leader adds it at the end of the chain.
-
-Because the leader counts a replica as holding $C_i$ only when that replica reports it through \texttt{AppendEntries}, a timeout can never commit \texttt{TRANSFER\_DURABLE($C_i$)} early.
+Each replica also tracks whether the RDMA link to its successor in the chain has broken and whether the transfer to that successor has timed out.

@@ -34,7 +34,7 @@
 
   \def\Ao{22}  \def\At{62}  \def\Ah{104}
   \def\Bo{150} \def\Bt{193} \def\Bh{232}
-  \def\bottom{380}
+  \def\bottom{400}
 
   \fill[phase,llfill] (0,61) rectangle (252,159);
   \fill[phase,irfill] (0,163) rectangle (252,274);
@@ -99,12 +99,14 @@
   \draw[msg,draw=chainred]  (\Bt,334) -- node[lbl,above=2pt,fill=irfill,text=chainred,font=\fontsize{6.6}{7}\fontfamily{phv}\selectfont,inner sep=0.6pt] {CHAIN\us DONE}     (\Bh,334);
   \draw[msg,draw=chainred]  (\Bh,339) -- (\Bt,339);
   \draw[msg,draw=ackyellow]  (\Bh,354) -- node[lbl,above=2pt,fill=irfill,text=ackyellow] {ack B3 (3/3)} (\Bo,354);
-  \node[lbl,above=2pt,fill=white,text=logblue] at ({(\Ao+\Ah)/2},372) {TXN\us MIGRATION\us DONE(\Ci)};
-  \draw[notify,draw=logblue] (\Ah,372) -- (\Ao,372);
-  \draw[notify,draw=logblue] (\Ah,372) -- (\At,372);
+  \draw[ink,line width=0.7pt,line cap=round,dash pattern=on 0pt off 3pt] (0,369) -- (252,369);
+  \node[lbl,fill=white,inner sep=2.5pt] at (126,369) {chunks \textit{C}\textsubscript{\textit{i}+1} \dots{} \textit{C}\textsubscript{\textit{k}}};
+  \node[lbl,above=2pt,fill=white,text=logblue] at ({(\Ao+\Ah)/2},392) {TXN\us MIGRATION\us DONE};
+  \draw[notify,draw=logblue] (\Ah,392) -- (\Ao,392);
+  \draw[notify,draw=logblue] (\Ah,392) -- (\At,392);
 
   \def\key#1{\tikz[baseline=-2.7pt]\draw[#1] (0pt,0pt) -- (18pt,0pt);\hspace{4pt}}
-  \node[inner sep=0pt,anchor=base] at (126,396) {%
+  \node[inner sep=0pt,anchor=base] at (126,416) {%
     \key{msg}RPC\hspace{16pt}%
     \key{notify}Replicated log entry\hspace{16pt}%
     \key{bulk}RDMA write};
