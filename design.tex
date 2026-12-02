@@ -22,7 +22,7 @@
     \texttt{TXN\_MIGRATION\_DONE} & donor     & recovery finds no migration in flight \\
     \bottomrule
   \end{tabular*}
-  \caption{Replicated-log entries of a migration chunk $C_i$ and of the migration.}
+  \caption{Migration states (recovery points).}
   \label{tab:log-entries}
 \end{table}
 
@@ -81,6 +81,7 @@ partitioning-aware allocator~\cite{aqueduct}, so moving a slot means moving its 
 A coordinator outside the shard groups splits the slots into $k$ \emph{migration chunks}
 $C_1, \dots, C_k$, the $k$ of Eq.~\eqref{eq:chain}, and instructs the donor leader to move
 them to the recipient leader.
+A chunk is the unit that the protocol commits, and a block is the unit that it moves.
 
 \subsection{Leader-to-leader migration protocol}
 \label{sec:migration-protocol}
@@ -149,8 +150,10 @@ Fig.~\ref{fig:migration_flow}) and the one that controls it.
 It builds the chain, writes the migration data to the first replica, and reorders the chain
 when a successor times out or a link breaks.
 The chain is built before the migration starts, off the migration path, with the replicas in random order.
-On receiving the \texttt{RDMA\_DONE} RPC, the recipient leader starts the chain replication of $C_i$ and the index update (Section~\ref{sec:index_updating}) at the same time.
-Each replica that has received the data forwards it to its successor and signals the forwarding with a \texttt{CHAIN\_DONE} message.
+The recipient leader does not wait for the whole chunk.
+It forwards the blocks of $C_i$ to its successor and indexes them (Section~\ref{sec:index_updating}) as they arrive from the donor, so the first hop of the chain overlaps the transfer of the same chunk.
+A follower forwards $C_i$ to its successor once it holds all of it.
+Each replica signals the end of its forwarding with a \texttt{CHAIN\_DONE} message.
 In Fig.~\ref{fig:migration_flow} the hop from B1 to B2 gives the majority, and the hop from
 B2 to B3 runs after it.
 While the chain replicates $C_i$, the donor leader transfers the next chunk, so the transfers

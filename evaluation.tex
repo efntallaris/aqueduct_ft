@@ -124,7 +124,8 @@ Figure~\ref{fig:healthy}b presents the YCSB throughput and latencies (what the c
 Each chunk takes 0.51 seconds to transfer from the donor leader to the recipient
 leader.
 The donor leader starts the next transfer immediately after the previous one.
-The recipient leader's index update also overlaps with the transfer of the next chunk.
+The recipient leader forwards a chunk to F1 and indexes it while it is still receiving it.
+Both start 0.13s into the transfer of the chunk and end 0.13s after it.
 The F1$\rightarrow$F2 path, which is 0.54s, is out of the majority and runs out of the critical path, and the chunk is durable when the leader$\rightarrow$F1 transfer completes (chain replication time).
 The three donors start migrations sequentially.
 Each donor moves four chunks, and the first donor took 2.26s, the second 2.26s and the third 2.42s.
@@ -216,9 +217,10 @@ This follows from the structure of the protocol.
 A migration chunk becomes durable once a majority of the recipient shard group holds it.
 At three replicas that is a single chain hop and takes 0.51s per chunk, and the donor
 transfer and the index update each take a further 0.51s for the same chunk.
-Because the replication hop of one chunk overlaps the transfer of the next instead of
-following it, the four chunks of a pair add 2.04s of chain replication without extending
-the migration.
+The recipient leader starts this hop 0.13s into the transfer of the chunk instead of after
+it, so the hop ends 0.13s after the transfer does.
+The four chunks of a pair therefore add 2.04s of chain replication, and the last chunk is
+durable 0.14s after its transfer ends.
 Section~\ref{sec:eval-replicas} shows how a wider recipient shard group lengthens the migration.
 
 \begin{figure*}[!t]
