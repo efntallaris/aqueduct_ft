@@ -29,29 +29,28 @@ We try to answer the following research questions.
 \begin{itemize}
 \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
   \item \textbf{RQ1:} What a migration costs the clients when no node fails
-  (Section~\ref{sec:eval-healthy}).
-  \item \textbf{RQ2:} What fault tolerance costs in steady state, by running the same
-  migration with and without replication (Section~\ref{sec:eval-sota}).
+  (Sec.~\ref{sec:eval-healthy}).
+  \item \textbf{RQ2:} What replication costs in steady state, by running the same
+  migration with and without replication (Sec.~\ref{sec:eval-sota}).
   \item \textbf{RQ3:} How \OurImplementation{} compares with the state of the art
-  (Section~\ref{sec:eval-rocksteady}).
+  (Sec.~\ref{sec:eval-rocksteady}).
   \item \textbf{RQ4:} Whether a migration still completes when nodes crash, and what
-  dominates its recovery (Section~\ref{sec:eval-scaleout}).
+  dominates its recovery (Sec.~\ref{sec:eval-scaleout}).
   \item \textbf{RQ5:} What a wider recipient shard group costs, at 5 replicas instead of 3
-  (Section~\ref{sec:eval-replicas}).
+  (Sec.~\ref{sec:eval-replicas}).
 \end{itemize}
 
 \paragraph{Setup}
 \label{sec:eval-setup}
 We report two configurations of our prototype.
-\OurImplementation{} is the system of Section~\ref{sec:protocol}, with three replicas per
+\OurImplementation{} is the system of Sec.~\ref{sec:protocol}, with three replicas per
 shard group and the migration committed through the replicated log.
-\OurAblation{} is the same store with replication switched off, one replica per shard
-group, which is how migration is measured when it does not carry fault tolerance.
-The pair therefore isolates what fault tolerance costs.
-Unless stated otherwise the replication factor is 3.
-\OurAblation{} has a replication factor of 1, as in Aqueduct~\cite{aqueduct}, and the
-experiment of Section~\ref{sec:eval-replicas} runs the recipient shard group with 3 and with
-5 replicas.
+\OurAblation{} is the same store with replication switched off, a replication factor of 1
+and therefore no replicas, as in the migration framework it builds on~\cite{aqueduct},
+which is how migration is measured when it does not carry fault tolerance.
+The pair therefore isolates what replication costs.
+Unless stated otherwise the replication factor is 3, and the experiment of
+Sec.~\ref{sec:eval-replicas} runs the recipient shard group with 3 and with 5 replicas.
 The testbed is 12 CloudLab~\cite{cloudlab} c6620 nodes, ten running the store and two driving the workload.
 Each node has a 28-core Intel Xeon Gold 5512U at 2.1GHz and 128GB of memory, and the migration runs with RDMA over a 100Gbit link, on the node's Intel E810-C NIC.
 The Redis Cluster~\cite{redisclusterconfig} initially starts with 3 shard groups of 3 replicas each, and scales to 6 shard groups after the migration. Three donor shard groups hand 2730 slots each to three recipient shard groups. The block size is 2MB per block. The overall dataset size is 130GB, of which the 8190 migrated slots hold 65GB.
@@ -59,7 +58,7 @@ Every key-value pair is 1KB, so the dataset holds 127.0 million pairs and the mi
 The migration between each pair is split into $k = 4$ chunks, $C_1$ to $C_4$, of 682 slots each except $C_4$, which takes the remaining 684, and each chunk holds 5.4GB of the dataset.
 We chose $k = 4$ experimentally, as the value at which the index update and the
 chain replication overlap the transfer of the next chunk best. At this size the three
-lanes take 0.51s each (Figure~\ref{fig:healthy}a), so each one is just short
+lanes take 0.51s each (Fig.~\ref{fig:healthy}a), so each one is just short
 enough to be hidden under the transfer that follows it.
 
 We use two YCSB Clients to generate workloads while the migration is running.
@@ -70,13 +69,13 @@ stores~\cite{atikoglu-kv-workload,yang-twitter-cache}.
 We use YCSB-A for the failure-free and the fault-injection experiments.
 An update waits for a majority of the shard group while a read is served by the leader
 alone, so YCSB-A (50/50) is where the cost of replication is most visible in the latency.
-The cost of fault tolerance and the comparison with the state of the art run both mixes,
+The cost of replication and the comparison with the state of the art run both mixes,
 with YCSB-B (95/5) as the other end of the range.
 Every experiment is repeated five times, and every number we report is the median
 across the five runs.
-The no-fault migration of Section~\ref{sec:eval-healthy} comes from the fault-injection
+The no-fault migration of Sec.~\ref{sec:eval-healthy} comes from the fault-injection
 suite.
-Sections~\ref{sec:eval-sota} and~\ref{sec:eval-rocksteady} are separate runs of the same
+Secs.~\ref{sec:eval-sota} and~\ref{sec:eval-rocksteady} are separate runs of the same
 configuration.
 Table~\ref{tab:scenarios} lists the six scenarios.
 
@@ -97,7 +96,7 @@ Table~\ref{tab:scenarios} lists the six scenarios.
     \caption{YCSB-A (50/50)}
     \label{fig:abl-5050}
   \end{subfigure}
-  \caption{What fault tolerance costs. \OurAblation{} and \OurImplementation{} are the same
+  \caption{What replication costs. \OurAblation{} and \OurImplementation{} are the same
   store with and without replication.}
   \label{fig:ablation}
 \end{figure}
@@ -120,10 +119,10 @@ Table~\ref{tab:scenarios} lists the six scenarios.
   \label{fig:healthy}
 \end{figure*}
 
-Figure~\ref{fig:healthy} shows a migration with no fault.
-Figure~\ref{fig:healthy}a presents the breakdown of the migration duration.
+Fig.~\ref{fig:healthy} shows a migration with no fault.
+Fig.~\ref{fig:healthy}a presents the breakdown of the migration duration.
 On the x axis we see the time and on the y axis we see the phases of the protocol.
-Figure~\ref{fig:healthy}b presents the YCSB throughput and latencies (what the clients observe) during the experiment.
+Fig.~\ref{fig:healthy}b presents the YCSB throughput and latencies (what the clients observe) during the experiment.
 
 Each chunk takes 0.51 seconds to transfer from the donor leader to the recipient
 leader.
@@ -138,7 +137,7 @@ The twelve chunk copies take 6.07s of these 7.09s.
 While a transfer is running the data moves at 85.7Gb/s, which is 86\% of the link, and the
 cluster still serves clients.
 
-Figure~\ref{fig:healthy}b shows the throughput and the latency of YCSB under YCSB-A.
+Fig.~\ref{fig:healthy}b shows the throughput and the latency of YCSB under YCSB-A.
 The x axis shows the time of the run and the y axis shows the throughput in Kops/s and the
 latency in ms.
 Before the migration the throughput is 158.6Kops/s and the mean read latency is 5.0ms.
@@ -188,10 +187,10 @@ migration.
   \label{fig:sota}
 \end{figure}
 
-\subsection{The cost of fault tolerance}
+\subsection{The cost of replication}
 \label{sec:eval-sota}
 
-Figure~\ref{fig:ablation} shows \OurAblation{} and \OurImplementation{} under YCSB-B
+Fig.~\ref{fig:ablation} shows \OurAblation{} and \OurImplementation{} under YCSB-B
 (Fig.~\ref{fig:abl-955}) and YCSB-A (Fig.~\ref{fig:abl-5050}).
 Each panel shows the throughput above and the median and the 99.9th percentile of the
 latency below, and the shaded band is the migration window that the run logs, 20s to 27s in
@@ -225,7 +224,7 @@ The recipient leader starts this hop 0.13s into the transfer of the chunk instea
 it, so the hop ends 0.13s after the transfer does.
 The four chunks of a pair therefore add 2.04s of chain replication, and the last chunk is
 durable 0.14s after its transfer ends.
-Section~\ref{sec:eval-replicas} shows how a wider recipient shard group lengthens the migration.
+Sec.~\ref{sec:eval-replicas} shows how a wider recipient shard group lengthens the migration.
 
 \begin{figure*}[!t]
   \centering
@@ -294,14 +293,14 @@ Section~\ref{sec:eval-replicas} shows how a wider recipient shard group lengthen
 
 Rocksteady~\cite{rocksteady} is the state of the art in live migration for in-memory
 key-value stores, and the closest system to \OurImplementation{}.
-Figure~\ref{fig:sota} puts the two side by side on both workloads.
+Fig.~\ref{fig:sota} puts the two side by side on both workloads.
 We do not compare with Fulva~\cite{fulva}, because it targets stores without strongly
 consistent in-memory replicas.
 Rocksteady is a RAMCloud~\cite{ramcloud} derivative, and their main paths differ.
 What we care about is the relative drop or increase through the migration and the duration
 of the migration.
 Both systems have a replication factor of three, but it means something different in each
-(Section~\ref{sec:related}).
+(Sec.~\ref{sec:related}).
 \OurImplementation{} replicates data as chunks, so all three in-memory replicas use their
 links to migrate data through chain replication, while Rocksteady's backups stay behind it.
 The two systems differ in how deep and how long the degraded window is.
@@ -332,9 +331,9 @@ Rocksteady's degraded window is therefore measured in tens of seconds and
 \label{sec:eval-scaleout}
 
 
-Figure~\ref{fig:grid6} shows the throughput and latency of the YCSB clients.
+Fig.~\ref{fig:grid6} shows the throughput and latency of the YCSB clients.
 The dashed lines are the time that the crash was injected.
-Mean read spikes to 50ms at worst throughout the crash (Figure~\ref{fig:grid6}), and recovers back to below 5ms.
+Mean read spikes to 50ms at worst throughout the crash (Fig.~\ref{fig:grid6}), and recovers back to below 5ms.
 The drop in throughput and the spike in latencies do not mean that the whole cluster is becoming unavailable.
 Only the slots of the crashed leader are unavailable, and the YCSB threads that ask for
 those keys wait until the new leader serves them.
@@ -356,18 +355,18 @@ In all cases, all migrations progress and finish completely.
 
 \paragraph{Breakdown}
 \label{sec:eval-phases}
-Figure~\ref{fig:crashes} shows the breakdown of the migration for the donor/recipient leader pair that crashed.
+Fig.~\ref{fig:crashes} shows the breakdown of the migration for the donor/recipient leader pair that crashed.
 On the y axis we see the phases of the protocol and on the x axis we see the time after the crash.
 A red cross marks every phase that was running when the crash hit.
 
 \paragraph{S1, recipient leader}
-Killing the recipient leader mid-transfer cuts the chunk in flight (Figure~\ref{fig:crashes}a).
+Killing the recipient leader mid-transfer cuts the chunk in flight (Fig.~\ref{fig:crashes}a).
 The recipient chunk then has no leader for 1.51s, of which 1.50s is failure detection and 0.01s the election.
 The new leader rebuilds the chain in 0.12s.
 The chunk is durable on the new majority 2.38s after the crash, and the chunks that follow run at the original period.
 
 \paragraph{S2, donor leader}
-Killing the donor leader cuts $C_1$, which was in transit (Figure~\ref{fig:crashes}b).
+Killing the donor leader cuts $C_1$, which was in transit (Fig.~\ref{fig:crashes}b).
 The new leader detects from the log and the RPCs that $C_1$ was in transit at the time of the
 crash, and retransmits it.
 The recipient side is unaffected once the data of a chunk has arrived there, so the keys the
@@ -375,7 +374,7 @@ migration had already handed over lose 0.24s, while the keys still on the donor 
 and wait for the election.
 
 \paragraph{S3, both leaders}
-Killing both leaders cuts $C_1$ on both sides at once (Figure~\ref{fig:crashes}c).
+Killing both leaders cuts $C_1$ on both sides at once (Fig.~\ref{fig:crashes}c).
 The two elections run at almost the same time, and once the new leaders are serving the
 donor resends $C_1$.
 The rest of the migration then moves forward at the original period.
@@ -431,8 +430,8 @@ the chunks that have already completed are not transferred again.
 
 \texttt{TRANSFER\_DURABLE($C_i$)} commits once a majority of the shard group holds the
 data, so a wider shard group makes the chain replication of a chunk take longer.
-Figure~\ref{fig:replicas} shows the same no-fault migration with the recipient shard group
-at 3 replicas (Figure~\ref{fig:replicas}a) and at 5 replicas (Figure~\ref{fig:replicas}b).
+Fig.~\ref{fig:replicas} shows the same no-fault migration with the recipient shard group
+at 3 replicas (Fig.~\ref{fig:replicas}a) and at 5 replicas (Fig.~\ref{fig:replicas}b).
 The y axis shows the phases of the protocol and the x axis the time of the migration, for
 the four chunks of one donor--recipient pair.
 

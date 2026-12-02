@@ -9,6 +9,7 @@
 \usepackage[font=small,labelfont=bf]{subcaption}
 \usepackage{textcomp}
 \usepackage{url}
+\newcommand{\upd}[1]{\ensuremath{\mathrm{update}(#1)}}
 \usepackage{array}
 \usepackage{booktabs}
 \usepackage{tikz}
@@ -76,12 +77,12 @@
 
 \begin{abstract}
 Elastically scaling distributed key-value stores (redistributing key-value shards in an online manner) is an important way to gracefully absorb load variations in modern data centers, and rapid data migration is a key enabler of elasticity.
-Several distributed key-value stores (KVSs) have targeted rapid data migration.  However, when following the migration data needs to be replicated, performance typically drops due to inherent inefficiencies with bulk data transfer in such protocols. Additionally, data migration protocols are typically non-transactional, namely they do not support recovery of the migration process after a process crash.
-%in non-replicated systems, migration performance is impacted when considering replicated setups, 
-%leading to reduced migration throughput and higher duration. 
-In this paper we present \OurImplementation{}, a distributed KVS that supports efficient and recoverable migration of replicated data.  \OurImplementation{} optimizes a standard linearizable replication protocol (LRP) by adding an efficient pipelined (chain replicated) bulk RDMA transfer bypass to it.
+Several distributed key-value stores (KVSs) have targeted rapid data migration. However, when following the migration data needs to be replicated, performance typically drops due to inherent inefficiencies with bulk data transfer in such protocols. Additionally, data migration protocols are typically non-transactional, namely they do not support recovery of the migration process after a process crash.
+%in non-replicated systems, migration performance is impacted when considering replicated setups,
+%leading to reduced migration throughput and higher duration.
+In this paper we present \OurImplementation{}, a distributed KVS that supports efficient and recoverable migration of replicated data. \OurImplementation{} optimizes a standard linearizable replication protocol (LRP) by adding an efficient pipelined (chain replicated) bulk RDMA transfer bypass to it.
 \OurImplementation{} further logs migration state progress via standard LRP replication, effectively making data migration restartable and failure-atomic.
-Our experiments demonstrate that data migration in a replicated setup (3 replicas per shard group) with  \OurImplementation{} has little impact on the duration of a migration, and is paid in steady-state throughput and in the tail of the latency instead.
+Our experiments demonstrate that data migration in a replicated setup (3 replicas per shard group) with \OurImplementation{} has little impact on the duration of a migration, and is paid in steady-state throughput and in the tail of the latency instead.
 In contrast, a competing system (Rocksteady) loses 70\% of its throughput and stays below its pre-migration level for 81s, while \OurImplementation{} loses 2.7\% at its worst second.
 Under crash failures, \OurImplementation{} can recover a migration transaction in less than 3.4 seconds and complete it at most 3 seconds slower than failure-free migration.
 \end{abstract}

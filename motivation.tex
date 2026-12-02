@@ -3,20 +3,20 @@
 Elastic scaling of KVSs requires moving data between replicated groups of servers while simultaneously serving
 clients~\cite{slicer,shard-manager,akkio}.
 Recall that KVSs partition their key space into {\em slots}~\cite{redisclusterconfig}, each assigned to
-a distinct replica-group of $n$ nodes, called a {\em shard group} (Section~\ref{sec:fault-model}).
+a distinct replica-group of $n$ nodes, called a {\em shard group}.
 A data migration moves a set of slots from a \emph{donor} shard group to a \emph{recipient} shard
-group (Section~\ref{sec:migration-protocol}).  KVS should aim to achieve both {\em efficiency} and {\em failure atomicity} during data migrations.
+group (Sec.~\ref{sec:migration-protocol}). KVS should aim to achieve both {\em efficiency} and {\em failure atomicity} during data migrations.
 
 \paragraph{Goal 1: Moving data efficiently}
-In a data migration a donor generally aims to move $B$ bytes into a recipient shard group of $n=2f+1$ replicas, over links of bandwidth $R$ bytes/second (Fig.~\ref{fig:topology}(a)). The data becomes durable once a majority of replicas holds it (e.g., the leader and the $f$ followers of the shard group.  In general, the data takes $B/R$ time to get from the donor to the recipient leader.
+In a data migration a donor generally aims to move $B$ bytes into a recipient shard group of $n=2f+1$ replicas, over links of bandwidth $R$ bytes/second (Fig.~\ref{fig:topology}(a)). The data becomes durable once a majority of replicas holds it (e.g., the leader and the $f$ followers of the shard group). In general, the data takes $B/R$ time to get from the donor to the recipient leader.
 %=(n-1)/2
-In the standard topology of Fig.~\ref{fig:topo-layered}), the recipient leader sends a copy of the data to the followers in the shard group from a single link thus data migration takes time 
+In the standard topology of Fig.~\ref{fig:topo-layered}), the recipient leader sends a copy of the data to the followers in the shard group from a single link thus data migration takes time
 \begin{equation}
   T_{\mathrm{standard}} = \frac{B}{R} + f\frac{B}{R} = (f+1)\frac{B}{R}.
   \label{eq:layered}
 \end{equation}
 
-\OurImplementation{} proposes improving the efficiency of data transfer in migration by splitting the transfer into chunks and propagating them between replicas over a chained-replication pattern, visualized in Fig.~\ref{fig:topo-chain}. 
+\OurImplementation{} proposes improving the efficiency of data transfer in migration by splitting the transfer into chunks and propagating them between replicas over a chained-replication pattern, visualized in Fig.~\ref{fig:topo-chain}.
 In such case, the recipient leader sends the data only once to its successor, which forwards it to the rest of the chain.
 %If a replica waits for $B$ bytes to arrive before forwarding, then $f$ hops after the leader run one after another. As a result the chain has no benefit, since with $k=1$ only one link is busy at any moment.
 To allow for simultaneous use of multiple links, \OurImplementation{} splits the transfer into $k$ migration chunks $C_1,\dots,C_k$ of $B/k$ bytes each, over the entire data path (between leaders, as well as between replicas in the recipient shard group).

@@ -1,7 +1,7 @@
 \section{Conclusions}
 \label{sec:conclusion}
 
-\OurImplementation{} improves on the efficiency and robustness of replicated-data migration through enhancements applicable to standard linearizable replication protocols for achieving pipelined bulk-data transfers and for restarting the data-migration process from an intermediate state after a crash failure.  As a result, data migrations in replicated KVSs are now nearly as efficient as those of non-replicated data, and are guaranteed to complete despite occasional failures.  
+\OurImplementation{} improves on the efficiency and robustness of replicated-data migration through enhancements applicable to standard linearizable replication protocols for achieving pipelined bulk-data transfers and for restarting the data-migration process from an intermediate state after a crash failure. As a result, data migrations in replicated KVSs are now nearly as efficient as those of non-replicated data, and are guaranteed to complete despite occasional failures.
 
 Our experiments demonstrate that \OurImplementation{} moves 65GB of data in 7.09s at three replicas per shard group.
 The fault tolerance protocol costs at most 11\% of the steady-state throughput, and it is
