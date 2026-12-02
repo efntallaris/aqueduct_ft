@@ -48,6 +48,10 @@ shard group and the migration committed through the replicated log.
 \OurAblation{} is the same store with replication switched off, one replica per shard
 group, which is how migration is measured when it does not carry fault tolerance.
 The pair therefore isolates what fault tolerance costs.
+Unless stated otherwise the replication factor is 3.
+\OurAblation{} has a replication factor of 1, as in Aqueduct~\cite{aqueduct}, and the
+experiment of Section~\ref{sec:eval-replicas} runs the recipient shard group with 3 and with
+5 replicas.
 The testbed is 12 CloudLab~\cite{cloudlab} c6620 nodes, ten running the store and two driving the workload.
 Each node has a 28-core Intel Xeon Gold 5512U at 2.1GHz and 128GB of memory, and the migration runs with RDMA over a 100Gbit link, on the node's Intel E810-C NIC.
 The Redis Cluster~\cite{redisclusterconfig} initially starts with 3 shard groups of 3 replicas each, and scales to 6 shard groups after the migration. Three donor shard groups hand 2730 slots each to three recipient shard groups. The block size is 2MB per block. The overall dataset size is 130GB, of which the 8190 migrated slots hold 65GB.

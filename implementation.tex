@@ -10,7 +10,7 @@ module~\cite{redisraft}. The migration protocol is about
 4k lines of code.
 
 The two paths of Section~\ref{sec:migration-protocol} are separate in the code. Control
-messages between the two leaders are ordinary Redis commands over TCP, and the five
+messages between the two leaders are ordinary Redis commands over TCP, and the six
 entries of Table~\ref{tab:log-entries} are new Raft entry types in the module. The data
 moves with one-sided RDMA writes over \texttt{libibverbs}. \textcolor{blue}{A follower reply is RedisRaft's
 \texttt{AppendEntries} response.} Each leader runs the migration

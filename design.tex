@@ -15,6 +15,7 @@
     \toprule
     \multicolumn{1}{c}{\textbf{Entry}} & \textbf{Log} & \multicolumn{1}{c}{\textbf{Use}} \\
     \midrule
+    \texttt{TXN\_MIGRATION\_START} & donor     & a new leader knows the chunks to move \\
     \texttt{START($C_i$)}         & donor     & a new leader knows to resume $C_i$ \\
     \texttt{TXN\_START($C_i$)}    & recipient & writes for $C_i$ move to the recipient \\
     \texttt{TRANSFER\_DURABLE($C_i$)} & recipient & clients can stop double reads \\
@@ -45,6 +46,8 @@ they hold~(step~\mstep{4}).
 Once a majority holds $C_i$~(step~\mstep{5}) the recipient leader commits
 \texttt{TRANSFER\_DURABLE($C_i$)}~(step~\mstep{6}), and the donor leader records the outcome
 with \texttt{DONE($C_i$)}~(step~\mstep{7}).
+The donor leader also commits \texttt{TXN\_MIGRATION\_START} before the first chunk and
+\texttt{TXN\_MIGRATION\_DONE} after the last, which the figure does not show.
 
 \begin{figure}[t]
   \centering
@@ -71,7 +74,7 @@ committed entry of the log.
 
 A migration runs on two paths.
 The replication path is the replicated log, which carries the decisions of the migration
-next to the client writes.
+along with the client writes.
 The data path carries the bulk, a chain of one-sided RDMA transfers that never enters the
 log and so bypasses the standard data path of the LRP (Fig.~\ref{fig:topo-chain}).
 A migration makes progress as long as a majority of each of the two shard groups is alive.
@@ -96,7 +99,7 @@ The donor then writes the blocks of $C_i$ into those buffers with one-sided RDMA
 Finally, the recipient leader notifies the donor leader with a \texttt{commit} RPC that $C_i$ has completed.
 
 No follower takes part in this protocol.
-Once \texttt{START($C_i$)} is committed in the donor's log, the migration is owned by the
+Once \texttt{TXN\_MIGRATION\_START} is committed in the donor's log, the migration is owned by the
 donor leader, which drives every chunk to completion without any further instruction from a
 coordinator.
 The recipient leader controls the chain that replicates the chunk
@@ -107,6 +110,8 @@ The recipient leader controls the chain that replicates the chunk
 
 A migration is one transaction, the \emph{migration transaction}, over a donor--recipient
 pair, with one subtransaction per chunk.
+The migration begins with \texttt{TXN\_MIGRATION\_START} in the donor's log, which records the
+recipient shard group and the chunks $C_1, \dots, C_k$.
 A chunk commits when \texttt{TRANSFER\_DURABLE($C_i$)} commits in the recipient's log, and the
 donor records the outcome with \texttt{DONE($C_i$)}.
 The migration itself commits with \texttt{TXN\_MIGRATION\_DONE} in the donor's log, which the
@@ -134,9 +139,10 @@ A migration is visible to the LRP in two forms.
 Its decisions are entries in the log (\textcolor{logblue}{blue} in
 Fig.~\ref{fig:migration_flow}), and the progress of a transfer is soft state that every
 replica reports to its leader (Section~\ref{sec:status-report}).
-The progress of each chunk $C_i$ is recorded by four of the five entries of Table~\ref{tab:log-entries}, split between the donor's and the recipient's replicated logs, and the fifth records the migration as a whole.
+The progress of each chunk $C_i$ is recorded by four of the six entries of Table~\ref{tab:log-entries}, split between the donor's and the recipient's replicated logs, and the other two record the start and the end of the migration as a whole.
 A replica knows the status of the migration by applying its log.
-The donor leader starts the migration by committing \texttt{START($C_i$)} to the replicated log, making the migration intent durable~(step~\mstep{1}).
+The donor leader commits \texttt{TXN\_MIGRATION\_START} once, before the first chunk.
+It then starts each chunk by committing \texttt{START($C_i$)} to the replicated log, making the migration intent durable~(step~\mstep{1}).
 On \texttt{prepare} the recipient leader commits \texttt{TXN\_START($C_i$)} to the log, and from then on the writes for $C_i$ go to the recipient (Section~\ref{sec:serving-during-migration}).
 The recipient leader appends \texttt{TRANSFER\_DURABLE($C_i$)} to the log~(step~\mstep{6}) once the condition of Section~\ref{sec:status-report} holds, and the clients then stop reading from both shard groups.
 The donor leader then appends \texttt{DONE($C_i$)} to its log~(step~\mstep{7}).
@@ -234,24 +240,26 @@ newly elected leader rebuilds the soft state and the broken chain connections fr
 replicas.
 
 A crash of the coordinator does not affect a migration that is already under way.
-Once \texttt{START($C_i$)} is committed in the donor's log, the migration is owned by the
+Once \texttt{TXN\_MIGRATION\_START} is committed in the donor's log, the migration is owned by the
 donor leader, which drives every chunk to completion without any further instruction from a
 coordinator.
-A migration whose \texttt{START} was never committed has not begun, and a new coordinator
+A migration whose \texttt{TXN\_MIGRATION\_START} was never committed has not begun, and a new coordinator
 is free to decide again.
 A rebalance of the whole cluster is a set of pairwise migrations, each owned by its own
-donor leader once \texttt{START} commits.
-The coordinator keeps its plan durable and asks any migration that has not reported
-\texttt{TXN\_MIGRATION\_DONE} to continue.
+donor leader once \texttt{TXN\_MIGRATION\_START} commits.
+The coordinator keeps its plan durable and issues again any migration whose
+\texttt{TXN\_MIGRATION\_START} was never committed.
 No migration aborts, so the rebalance needs no commit protocol across the pairs and
 completes as long as every shard group keeps a majority.
 The rest of this section therefore considers the crash of a donor or a recipient leader.
 
 \paragraph{Donor recovery}
 A newly elected donor leader starts from its own log.
-If \texttt{TXN\_MIGRATION\_DONE} is committed, no migration is in flight.
+If it holds no \texttt{TXN\_MIGRATION\_START}, or holds the \texttt{TXN\_MIGRATION\_DONE} that
+matches it, no migration is in flight.
 Otherwise it resumes every chunk that carries \texttt{START($C_i$)} but no
-\texttt{DONE($C_i$)}, one chunk at a time.
+\texttt{DONE($C_i$)}, one chunk at a time, and then starts the chunks of
+\texttt{TXN\_MIGRATION\_START} that carry no \texttt{START($C_i$)} yet.
 To learn the state of the chunk, the donor leader sends a \texttt{QUERY\_STATE($C_i$)} RPC to the recipient leader.
 The recipient builds the reply from its soft state and its log.
 If the recipient leader has committed \texttt{TRANSFER\_DURABLE($C_i$)} in the log, the \texttt{QUERY\_STATE($C_i$)} reply is \texttt{DURABLE}.
