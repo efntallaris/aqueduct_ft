@@ -19,21 +19,26 @@
   \definecolor{llink}{gray}{0.13}
   \definecolor{irfill}{gray}{0.86}
   \definecolor{irink}{gray}{0.13}
+  % message colour coding
+  \definecolor{logblue}{RGB}{21,86,185}
+  \definecolor{migreen}{RGB}{20,120,60}
+  \definecolor{chainred}{RGB}{190,30,30}
+  \definecolor{ackyellow}{RGB}{176,128,0}
   \def\crashat#1#2#3#4{%
     \draw[ink,line width=1.2pt,line cap=round] (#1-3.2,#2-3.2) -- (#1+3.2,#2+3.2) (#1-3.2,#2+3.2) -- (#1+3.2,#2-3.2);
     \ifx#3e\node[anchor=east,inner sep=0pt,font=\fontsize{6.6}{7}\fontfamily{phv}\bfseries] at (#1-5,#2) {#4};
     \else\node[anchor=west,inner sep=0pt,font=\fontsize{6.6}{7}\fontfamily{phv}\bfseries] at (#1+5,#2) {#4};\fi}
-  \def\Gi{\textit{G}\textsubscript{\textit{i}}}
+  \def\Ci{\textit{C}\textsubscript{\textit{i}}}
   \def\us{{\fontencoding{T1}\selectfont\_}}%
   \def\fstep#1{\tikz[baseline={([yshift=-2.7pt]s.center)}]\node[circle,fill=ink,text=white,inner sep=0pt,minimum size=9.6pt,text height=5.1pt,text depth=0.7pt,font=\fontsize{7.2}{7.2}\fontfamily{phv}\bfseries\selectfont](s){\ifnum#1=1 \kern0.84pt\fi#1};}
 
   \def\Ao{22}  \def\At{62}  \def\Ah{104}
   \def\Bo{150} \def\Bt{193} \def\Bh{232}
-  \def\bottom{340}
+  \def\bottom{380}
 
-  \fill[phase,llfill] (0,61) rectangle (252,146);
-  \fill[phase,irfill] (0,151) rectangle (252,265);
-  \fill[phase,irfill] (0,285) rectangle (252,333);
+  \fill[phase,llfill] (0,61) rectangle (252,159);
+  \fill[phase,irfill] (0,163) rectangle (252,274);
+  \fill[phase,irfill] (0,297) rectangle (252,359);
 
   \foreach \x in {\Ao,\At,\Ah,\Bo,\Bt,\Bh} \draw[lifeline] (\x,33) -- (\x,\bottom);
 
@@ -50,51 +55,56 @@
   \node[lbl,fill=white,font=\fontsize{7}{8}\fontfamily{phv}\itshape] at (\Ah,41) {leader};
   \node[lbl,fill=white,font=\fontsize{7}{8}\fontfamily{phv}\itshape] at (\Bo,41) {leader};
 
-  \node[lbl,above=2pt,fill=white] at ({(\Ao+\Ah)/2},54) {\fstep{1}\hspace{2pt}START(\Gi)};
-  \draw[notify] (\Ah,54) -- (\Ao,54);
-  \draw[notify] (\Ah,54) -- (\At,54);
+  \node[lbl,above=2pt,fill=white,text=logblue] at ({(\Ao+\Ah)/2},54) {\fstep{1}\hspace{2pt}START(\Ci)};
+  \draw[notify,draw=logblue] (\Ah,54) -- (\Ao,54);
+  \draw[notify,draw=logblue] (\Ah,54) -- (\At,54);
 
-  \node[phaselbl,text=llink,fill=llfill] at (2,63) {Leader-to-leader};
-  \draw[msg]  (\Ah,82) -- node[lbl,above=2pt] {\fstep{2}\hspace{2pt}prepare}  (\Bo,82);
-  \node[lbl,above=2pt,fill=llfill] at ({(\Bo+\Bh)/2},95) {TXN\us START(\Gi)};
-  \draw[notify] (\Bo,95) -- (\Bt,95);
-  \draw[notify] (\Bo,95) -- (\Bh,95);
-  \draw[msg]  (\Bo,108) -- node[lbl,above=2pt] {MRs}      (\Ah,108);
-  \draw[bulk] (\Ah,123) -- node[lbl,above=2pt] {\fstep{3}\hspace{2pt}transfer} (\Bo,123);
-  \draw[msg]  (\Ah,136) -- node[lbl,above=2pt,fill=llfill,font=\fontsize{6.6}{7}\fontfamily{phv}\selectfont,inner sep=0.6pt] {RDMA\us DONE}     (\Bo,136);
-  \draw[msg]  (\Bo,141) -- (\Ah,141);
+  \node[phaselbl,anchor=center,text=llink,fill=llfill] at (58,101) {Leader-to-leader \textcolor{migreen}{(green)}};
+  \draw[msg,draw=migreen]  (\Ah,76) -- node[lbl,above=2pt,text=migreen] {\fstep{2}\hspace{2pt}prepare}  (\Bo,76);
+  \node[lbl,anchor=south,align=center,fill=llfill,font=\fontsize{7}{8.4}\fontfamily{phv}\bfseries\selectfont,inner sep=1pt] at ({(\Bo+\Bh)/2},94) {Replicate state\\of migration \textcolor{logblue}{(blue)}};
+  \node[lbl,above=2pt,fill=llfill,text=logblue] at ({(\Bo+\Bh)/2},113) {TXN\us START(\Ci)};
+  \draw[notify,draw=logblue] (\Bo,113) -- (\Bt,113);
+  \draw[notify,draw=logblue] (\Bo,113) -- (\Bh,113);
+  \draw[msg,draw=migreen]  (\Bo,125) -- node[lbl,above=2pt,text=migreen] {MRs}      (\Ah,125);
+  \draw[bulk,draw=migreen] (\Ah,140) -- node[lbl,above=2pt,text=migreen] {\fstep{3}\hspace{2pt}transfer} (\Bo,140);
+  \draw[msg,draw=migreen]  (\Ah,153) -- node[lbl,above=2pt,fill=llfill,text=migreen,font=\fontsize{6.6}{7}\fontfamily{phv}\selectfont,inner sep=0.6pt] {RDMA\us DONE}     (\Bo,153);
+  \draw[msg,draw=migreen]  (\Bo,158) -- (\Ah,158);
 
-  \node[phaselbl,text=irink,fill=irfill] at (2,153) {Intra-recipient};
-  \draw[msg,rounded corners=2pt] (\Bo,162.5) -- ++(12,0) -- ++(0,9) -- (\Bo,171.5);
-  \node[lbl,right=3pt,fill=irfill] at (\Bo+12,167) {\fstep{4}\hspace{2pt}ack B1 (1/3)};
-  \draw[bulk] (\Bo,193) -- node[lbl,above=2pt,align=center,font=\fontsize{7.5}{8}\fontfamily{phv}\selectfont] {chain\\replication} (\Bt,193);
-  \draw[msg]  (\Bo,207) -- node[lbl,above=2pt,fill=irfill,font=\fontsize{6.6}{7}\fontfamily{phv}\selectfont,inner sep=0.6pt] {CHAIN\us DONE}     (\Bt,207);
-  \draw[msg]  (\Bt,212) -- (\Bo,212);
-  \draw[msg]  (\Bt,227) -- node[lbl,above=2pt,fill=irfill] {ack B2 (2/3)} (\Bo,227);
+  \node[phaselbl,anchor=center,align=center,text=irink,fill=irfill] at (58,194) {Follower-to-Leader\\\Ci{} status report \textcolor{ackyellow}{(yellow)}};
+  \draw[msg,draw=ackyellow,rounded corners=2pt] (\Bo,174.5) -- ++(12,0) -- ++(0,9) -- (\Bo,183.5);
+  \node[lbl,right=3pt,fill=irfill,text=ackyellow] at (\Bo+12,179) {\fstep{4}\hspace{2pt}ack B1 (1/3)};
+  \draw[bulk,draw=chainred] (\Bo,205) -- node[lbl,above=2pt,align=center,text=chainred,font=\fontsize{7.5}{8}\fontfamily{phv}\selectfont] {chain\\replication} (\Bt,205);
+  \draw[msg,draw=chainred]  (\Bo,219) -- node[lbl,above=2pt,fill=irfill,text=chainred,font=\fontsize{6.6}{7}\fontfamily{phv}\selectfont,inner sep=0.6pt] {CHAIN\us DONE}     (\Bt,219);
+  \draw[msg,draw=chainred]  (\Bt,224) -- (\Bo,224);
+  \draw[msg,draw=ackyellow]  (\Bt,239) -- node[lbl,above=2pt,fill=irfill,text=ackyellow] {ack B2 (2/3)} (\Bo,239);
   \draw[ink,line width=0.6pt,decorate,decoration={brace,amplitude=4pt}]
-    (\Bo-7,231) -- node[lbl,left=5pt,align=center] {IU\\(\S\ref{sec:index_updating})} (\Bo-7,158);
+    (\Bo-7,243) -- node[lbl,left=5pt,align=center] {IU\\(\S\ref{sec:index_updating})} (\Bo-7,170);
 
-  \draw[irink,line width=1pt] (\Bo,241) -- (\Bh,241)
+  \draw[irink,line width=1pt] (\Bo,253) -- (\Bh,253)
     node[midway,lbl,inner sep=2pt,fill=irfill,text=irink,
          font=\fontsize{7.5}{9}\fontfamily{phv}\bfseries] {majority reached};
-  \node[inner sep=0pt,anchor=east] at (\Bo-3,241) {\fstep{5}};
-  \node[lbl,above=2pt,anchor=south west,fill=irfill] at (\Bo+3,259) {TRANSFER\us DURABLE(\Gi)};
-  \node[inner sep=0pt,anchor=east] at (\Bo-3,253) {\fstep{6}};
-  \draw[notify] (\Bo,259) -- (\Bt,259);
-  \draw[notify] (\Bo,259) -- (\Bh,259);
+  \node[inner sep=0pt,anchor=east] at (\Bo-3,253) {\fstep{5}};
+  \node[lbl,above=2pt,anchor=south west,fill=irfill,text=logblue] at (\Bo+3,271) {TRANSFER\us DURABLE(\Ci)};
+  \node[inner sep=0pt,anchor=east] at (\Bo-3,265) {\fstep{6}};
+  \draw[notify,draw=logblue] (\Bo,271) -- (\Bt,271);
+  \draw[notify,draw=logblue] (\Bo,271) -- (\Bh,271);
 
-  \node[lbl,above=2pt,fill=white] at ({(\Ao+\Ah)/2},279) {\fstep{7}\hspace{2pt}DONE(\Gi)};
-  \draw[msg] (\Bo,279) -- (\Ah,279);
-  \draw[notify] (\Ah,279) -- (\Ao,279);
-  \draw[notify] (\Ah,279) -- (\At,279);
+  \draw[msg,draw=migreen] (\Bo,285) -- node[lbl,above=2pt,fill=white,text=migreen] {commit} (\Ah,285);
+  \node[lbl,above=2pt,fill=white,text=logblue] at ({(\Ao+\Ah)/2},293) {\fstep{7}\hspace{2pt}DONE(\Ci)};
+  \draw[notify,draw=logblue] (\Ah,293) -- (\Ao,293);
+  \draw[notify,draw=logblue] (\Ah,293) -- (\At,293);
 
-  \node[phaselbl,text=irink,fill=irfill] at (2,287) {Intra-recipient (async path)};
-  \draw[bulk] (\Bt,308) -- node[lbl,above=2pt,align=center,font=\fontsize{7.5}{8}\fontfamily{phv}\selectfont] {chain\\replication}  (\Bh,308);
-  \draw[msg]  (\Bt,322) -- node[lbl,above=2pt,fill=irfill,font=\fontsize{6.6}{7}\fontfamily{phv}\selectfont,inner sep=0.6pt] {CHAIN\us DONE}     (\Bh,322);
-  \draw[msg]  (\Bh,327) -- (\Bt,327);
+  \node[phaselbl,anchor=center,align=center,text=irink,fill=irfill] at (58,232) {Replica-to-Replica\\chain replication \textcolor{chainred}{(red)}};
+  \draw[bulk,draw=chainred] (\Bt,320) -- node[lbl,above=2pt,align=center,text=chainred,font=\fontsize{7.5}{8}\fontfamily{phv}\selectfont] {chain\\replication}  (\Bh,320);
+  \draw[msg,draw=chainred]  (\Bt,334) -- node[lbl,above=2pt,fill=irfill,text=chainred,font=\fontsize{6.6}{7}\fontfamily{phv}\selectfont,inner sep=0.6pt] {CHAIN\us DONE}     (\Bh,334);
+  \draw[msg,draw=chainred]  (\Bh,339) -- (\Bt,339);
+  \draw[msg,draw=ackyellow]  (\Bh,354) -- node[lbl,above=2pt,fill=irfill,text=ackyellow] {ack B3 (3/3)} (\Bo,354);
+  \node[lbl,above=2pt,fill=white,text=logblue] at ({(\Ao+\Ah)/2},372) {TXN\us MIGRATION\us DONE(\Ci)};
+  \draw[notify,draw=logblue] (\Ah,372) -- (\Ao,372);
+  \draw[notify,draw=logblue] (\Ah,372) -- (\At,372);
 
   \def\key#1{\tikz[baseline=-2.7pt]\draw[#1] (0pt,0pt) -- (18pt,0pt);\hspace{4pt}}
-  \node[inner sep=0pt,anchor=base] at (126,356) {%
+  \node[inner sep=0pt,anchor=base] at (126,396) {%
     \key{msg}RPC\hspace{16pt}%
     \key{notify}Replicated log entry\hspace{16pt}%
     \key{bulk}RDMA write};

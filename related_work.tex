@@ -28,31 +28,7 @@ stores in general.
 \OurImplementation{} instead targets the replicated shard group and carries the migration
 through its replication protocol.
 
-% \noindent\textbf{Moving a shard between groups.}
-% CockroachDB~\cite{cockroachdb} and TiKV~\cite{tikv} keep the bulk out of the log, but they
-% move a replica inside one shard group rather than a shard between two.
-% The recipient joins the shard group as a learner and receives a snapshot instead of log entries,
-% so ownership never leaves the shard group.
-% Spanner~\cite{spanner} does move ownership between shard groups.
-% Its \emph{movedir} is deliberately not one transaction, so that a large move does not block
-% reads and writes.
-% It copies the data in the background and uses a transaction only at the end, for the last
-% part of the data and for the metadata of the two shard groups.
 
-% \noindent\textbf{Repartitioning in state machine replication.}
-% Moving state between partitions is a long-standing question in state machine replication.
-% DS-SMR~\cite{dssmr} repartitions the state of a scalable SMR service at runtime, driven by
-% the multi-partition commands that the workload issues, and DynaStar~\cite{dynastar} chooses
-% the partitioning with a replicated location oracle that tracks where each object lives.
-% Elastic SMR~\cite{elastic-smr} adds and removes replicas of a strongly consistent key-value
-% store and reports what a partition transfer costs.
-% This line of work already moves state through the replication layer rather than beside it,
-% which is the property \OurImplementation{} also wants.
-% The difference is what travels through that layer.
-% These systems move objects as part of the replicated service's own command processing,
-% whereas \OurImplementation{} commits only the control actions of a migration and moves the
-% blocks over an RDMA chain beside the log, which is what lets a migration of multi-gigabyte
-% shards run at line rate.
 
 \noindent\textbf{Surviving a crash during a migration.}
 Three systems handle a crash that lands during a migration, and they are the closest prior
