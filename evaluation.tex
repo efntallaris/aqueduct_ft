@@ -63,9 +63,9 @@ Each one runs 400 threads.
 We use a Zipfian distribution with the YCSB-A (50\% reads/50\% writes) and YCSB-B
 (95\% reads/5\% writes) workloads, because this is the pattern in production key-value
 stores~\cite{atikoglu-kv-workload,yang-twitter-cache}.
-We use YCSB-A for the failure-free and the fault-injection experiments, because an update
-waits for a majority of the shard group while a read is served by the leader alone, so the
-YCSB-A (50/50) is where the cost of replication is most visible in the latency.
+We use YCSB-A for the failure-free and the fault-injection experiments.
+An update waits for a majority of the shard group while a read is served by the leader
+alone, so YCSB-A (50/50) is where the cost of replication is most visible in the latency.
 The cost of fault tolerance and the comparison with the state of the art run both mixes,
 with YCSB-B (95/5) as the other end of the range.
 Every experiment is repeated five times, and every number we report is the median
@@ -213,8 +213,8 @@ At its worst second \OurAblation{} loses 2.4\% and \OurImplementation{} 2.7\% on
 and 4.8\% against 4.5\% on YCSB-A.
 
 This follows from the structure of the protocol.
-A migration chunk becomes durable once a majority of the recipient shard group holds it,
-which at three replicas is a single chain hop and takes 0.51s per chunk, while the donor
+A migration chunk becomes durable once a majority of the recipient shard group holds it.
+At three replicas that is a single chain hop and takes 0.51s per chunk, and the donor
 transfer and the index update each take a further 0.51s for the same chunk.
 Because the replication hop of one chunk overlaps the transfer of the next instead of
 following it, the four chunks of a pair add 2.04s of chain replication without extending
@@ -304,9 +304,9 @@ stays below its pre-migration level for 81s, while \OurImplementation{} loses 2.
 worst second.
 On YCSB-A it drops from 230.3 to 69.2Kops/s, which is 70\%, and stays below for 80s.
 Rocksteady does recover to a higher plateau than it started from, 750.1Kops/s, and its tail
-follows its throughput: the median read rises from 22.6$\mu$s before the migration to
-49.0$\mu$s at its worst second inside the window, and the 99.9th percentile from
-64.0$\mu$s to 263.0$\mu$s.
+follows its throughput.
+The median read rises from 22.6$\mu$s before the migration to 49.0$\mu$s at its worst second
+inside the window, and the 99.9th percentile from 64.0$\mu$s to 263.0$\mu$s.
 This difference follows from how each protocol moves the data.
 Rocksteady transfers ownership to the recipient at the start and pulls records on demand,
 so the clients see a partly migrated store for the whole migration.
@@ -405,8 +405,7 @@ follower that the shard group has left, so both stretch to about 0.8s instead of
 A transfer that crashes takes 0.51s for the chunk to transfer to the leader.
 What it costs is the wait for the new leader.
 Everything the protocol does once the new leader is up adds an extra delay of 1.15s to repair the chain and fetch the data.
-In the migration protocol the index update takes at most 0.5s, since it has to parse the
-buffers from the start.
+In the migration protocol the index update takes at most 0.5s.
 The async replications missing in S1, S3, S4, S5 and S6 are the shard group going down to
 two nodes, which is still the majority.
 
