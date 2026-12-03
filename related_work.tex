@@ -1,32 +1,23 @@
-\section{\textcolor{blue}{Related work}}
+\section{Related work}
 \label{sec:related}
 
-{\color{blue}
-\noindent\textbf{Protecting the data while it moves.}
-A migration leaves the donor before the recipient owns it, and systems differ in what
-keeps that data safe in between.
-RAMCloud~\cite{ramcloud} keeps a single copy of each object in DRAM, and its replicas are
-backups rather than serving copies.
-A client write is appended to the master's in-memory log~\cite{rumble-log-memory} and
-replicated to those backups, which never serve reads.
-A migration therefore has no second serving copy to keep up to date, and it never passes
-through a leader-based replicated log.
-Rocksteady~\cite{rocksteady} is built on RAMCloud and copies the migrated records to the
-backups only after the transfer has finished, because making each record durable during the
-transfer would slow the migration down.
-Until the transfer finishes the migrated records exist only in the recipient's DRAM, so a
-crash of the recipient cannot be recovered from its own backups, and ownership returns to
-the donor.
-Fulva~\cite{fulva} migrates with zero downtime by changing the client protocol so that
-clients read from both servers during the transfer, and it builds on the fault tolerance the
-store already provides.
-NetMigrate~\cite{netmigrate} migrates an in-memory key-value store without downtime by
-tracking the progress of the transfer in the network and routing each query to the server
-that holds the key.
-It targets the failure-free path, so a crash during the migration is out of its scope, and
-the replication of the store plays no part in the transfer.
-\OurImplementation{} instead targets the replicated shard group and carries the migration
-through its replication protocol.
+\noindent\textbf{Migrating in-memory key-value stores.}
+Recent work on data migration in in-memory key-value
+stores~\cite{fulva,rocksteady,netmigrate} aims mainly at performance.
+Rocksteady~\cite{rocksteady} is the migration protocol of RAMCloud~\cite{ramcloud}.
+The replicas of RAMCloud are backups that do not serve reads (a client write goes to the
+master's in-memory log~\cite{rumble-log-memory} and from there to the backups).
+To keep the transfer fast, Rocksteady copies the migrated records to the backups only after
+the transfer has finished, and until then the records live only in the recipient's DRAM.
+If the recipient crashes it cannot recover them from its own backups, and ownership goes back
+to the donor.
+Fulva~\cite{fulva} has no downtime during a migration, because its clients read from both
+servers while the transfer runs and resolve the conflicts themselves, and it relies on the
+underlying store for fault tolerance.
+NetMigrate~\cite{netmigrate} routes each query in the network to the server that holds the
+key, and it does not handle a crash during the migration.
+Recent research~\cite{aqueduct} has demonstrated that KVS data migration at nearly link speed is
+feasible, without however considering data replication in the data path, as we do in this work.
 
 
 
@@ -57,31 +48,24 @@ through its replication protocol.
 % shards run at line rate.
 
 \noindent\textbf{Surviving a crash during a migration.}
-Three systems handle a crash that lands during a migration, and they are the closest prior
-work.
-In Squall~\cite{squall} the replicas of H-Store follow the progress of a reconfiguration on
-their own, so a secondary can take over from a failed primary and keep managing it.
-Rocksteady~\cite{rocksteady} gives ownership back to the donor when either side crashes and
-recovers the donor from the tail of the recipient's log, so the migration is undone rather
-than finished.
-Remus~\cite{remus} has one commit point, the distributed transaction that updates the shard
-map.
-If that transaction has committed, the migration carries on after the crash.
-If it has not, the data that has already moved is thrown away and the migration starts
-again.
+The systems closest to \OurImplementation{} are the ones that handle a crash during a
+migration~\cite{squall,remus,rocksteady}.
+In Squall~\cite{squall} the replicas of H-Store track the progress of a reconfiguration
+themselves, so that a secondary can take over from a failed primary and continue it.
+Rocksteady~\cite{rocksteady} hands ownership back to the donor when either side crashes and
+recovers the donor from the tail of the recipient's log, i.e., the migration is undone.
+Remus~\cite{remus} has a single commit point, the distributed transaction that updates the
+shard map.
+If this transaction has committed, the migration continues after the crash.
+Otherwise the data that has already moved is thrown away and the migration starts over.
 
 \noindent\textbf{How \OurImplementation{} differs.}
-None of the systems above carries the state of a migration through the replication protocol
-of the shard groups themselves.
-\OurImplementation{} commits one chunk at a time as entries in the logs of the two shard
-groups, so the same majority that commits client writes commits the progress of the
-migration, and a new leader reads that progress from the log instead of rebuilding it.
-The data stays off the log and goes down the chain of the recipient's replicas, so each
-replica sends it once rather than the leader sending it once per follower.
-}
-
-KVSs that support online data migration, ramcloud rocksteady fulva.
-
-Combining 
-
-from those only rocksteady have shown .... and the performance is bad
+In contrast to these systems, \OurImplementation{} records the state of a migration in the
+replication protocol (LRP) of the two shard groups, committing each chunk as entries in their
+replicated logs (Sec.~\ref{sec:migration-state}).
+The progress of a migration is committed by the same majority as client writes, so after a
+leader crash a newly elected leader finds it in its log and resumes the data transfers,
+eventually completing the migration (as long as a majority of replicas survive).
+Migrated data is transferred over a chain-replicated RDMA data path (Sec.~\ref{sec:chain}),
+separate from the replication protocol's standard data path where the leader would send it to
+every follower. \OurImplementation{}'s chain-replication bypass differs from the formal chain-replication replication protocol~\cite{chain-replication} in that the latter is a full (standalone) replication protocol, whereas ours is designed as an enhancement to an LRP~\cite{raft,paxos-simple} focusing on improving performance while otherwise relying on it for leader election and ordering guarantees.
