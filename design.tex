@@ -6,27 +6,6 @@
 \definecolor{chainred}{RGB}{190,30,30}
 \definecolor{ackyellow}{RGB}{176,128,0}
 
-\begin{table}[t]
-  \centering
-  \scriptsize
-  \renewcommand{\arraystretch}{1.05}
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}cl@{}}
-    \toprule
-    \multicolumn{1}{c}{\textbf{Entry}} & \textbf{Log} & \multicolumn{1}{c}{\textbf{Use}} \\
-    \midrule
-    \texttt{TXN\_MIGRATION\_START} & donor     & a new leader knows the chunks to move \\
-    \texttt{START($C_i$)}         & donor     & a new leader knows to resume $C_i$ \\
-    \texttt{TXN\_START($C_i$)}    & recipient & writes for $C_i$ move to the recipient \\
-    \texttt{TRANSFER\_DURABLE($C_i$)} & recipient & clients can stop double reads \\
-    \texttt{DONE($C_i$)}          & donor     & recovery skips $C_i$ \\
-    \texttt{TXN\_MIGRATION\_DONE} & donor     & recovery finds no migration in flight \\
-    \bottomrule
-  \end{tabular*}
-  \caption{Migration states (recovery points).}
-  \label{tab:log-entries}
-\end{table}
-
 
 \OurImplementation{} targets in-memory key-value stores that replicate a set of slots
 with a leader-based linearizable replication protocol (LRP)~\cite{raft,paxos-simple}.  We assume replicas fail by
@@ -49,6 +28,27 @@ A migration makes progress as long as a majority of each of the two shard groups
 An external {\em migration coordinator} instructs the donor leader to start migrating $k$ \emph{migration chunks} (each chunk being a group of slots)
 $C_1, \dots, C_k$, the $k$ of Eq.~\eqref{eq:chain}, one after the other, to the recipient leader.
 %A chunk is the unit that the protocol commits, and a block is the unit that it moves.
+
+\begin{table}[t]
+  \centering
+  \scriptsize
+  \renewcommand{\arraystretch}{1.05}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}cl@{}}
+    \toprule
+    \multicolumn{1}{c}{\textbf{Entry}} & \textbf{Log} & \multicolumn{1}{c}{\textbf{Use}} \\
+    \midrule
+    \texttt{TXN\_MIGRATION\_START} & donor     & a new leader knows the chunks to move \\
+    \texttt{START($C_i$)}         & donor     & a new leader knows to resume $C_i$ \\
+    \texttt{TXN\_START($C_i$)}    & recipient & writes for $C_i$ move to the recipient \\
+    \texttt{TRANSFER\_DURABLE($C_i$)} & recipient & clients can stop double reads \\
+    \texttt{DONE($C_i$)}          & donor     & recovery skips $C_i$ \\
+    \texttt{TXN\_MIGRATION\_DONE} & donor     & recovery finds no migration in flight \\
+    \bottomrule
+  \end{tabular*}
+  \caption{Migration states (recovery points).}
+  \label{tab:log-entries}
+\end{table}
 
 
 The key novelty in the \OurImplementation{} is that the KVS replication protocol is made aware of the evolution of the migration process, and provides efficient, recoverable data paths for it with recovery guarantees.

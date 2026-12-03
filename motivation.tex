@@ -8,9 +8,9 @@ A data migration moves a set of slots from a \emph{donor} shard group to a \emph
 group (Sec.~\ref{sec:migration-protocol}). KVS should aim to achieve both {\em efficiency} and {\em failure atomicity} during data migrations.
 
 \paragraph{Goal 1: Moving data efficiently}
-In a data migration a donor generally aims to move $B$ bytes into a recipient shard group of $n=2f+1$ replicas, over links of bandwidth $R$ bytes/second (Fig.~\ref{fig:topology}(a)). The data becomes durable once a majority of replicas holds it (e.g., the leader and the $f$ followers of the shard group). In general, the data takes $B/R$ time to get from the donor to the recipient leader.
+In a data migration a donor generally aims to move $B$ bytes into a recipient shard group of $n=2f+1$ replicas, over links of bandwidth $R$ bytes/second (Fig.~\ref{fig:topo-layered}). The data becomes durable once a majority of replicas holds it (e.g., the leader and the $f$ followers of the shard group). In general, the data takes $B/R$ time to get from the donor to the recipient leader.
 %=(n-1)/2
-In the standard topology of Fig.~\ref{fig:topo-layered}), the recipient leader sends a copy of the data to the followers in the shard group from a single link thus data migration takes time
+In the standard topology of Fig.~\ref{fig:topo-layered}, the recipient leader sends a copy of the data to the followers in the shard group from a single link thus data migration takes time
 \begin{equation}
   T_{\mathrm{standard}} = \frac{B}{R} + f\frac{B}{R} = (f+1)\frac{B}{R}.
   \label{eq:layered}

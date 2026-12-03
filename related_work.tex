@@ -66,4 +66,4 @@ leader crash a newly elected leader finds it in its log and resumes the data tra
 eventually completing the migration (as long as a majority of replicas survive).
 Migrated data is transferred over a chain-replicated RDMA data path (Sec.~\ref{sec:chain}),
 separate from the replication protocol's standard data path where the leader would send it to
-every follower.
+every follower. \OurImplementation{}'s chain-replication bypass differs from the formal chain-replication replication protocol~\cite{chain-replication} in that the latter is a full (standalone) replication protocol, whereas ours is designed as an enhancement to an LRP~\cite{raft,multipaxos} focusing on improving performance while otherwise relying on it for leader election and ordering guarantees.

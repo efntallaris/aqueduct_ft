@@ -6,8 +6,8 @@
 Our experiments demonstrate that \OurImplementation{} moves 65GB of data in 7.09s at three replicas per shard group.
 The fault tolerance protocol costs at most 11\% of the steady-state throughput, and it is
 the tail of the latency that pays most, 27\% to 30\% at the 99.9th percentile.
-Across six crash points every migration completes, recovering within 3.4s and finishing at
-most 3s later than a failure-free run, and most of that delay is due to failure detection.
+Across six crash points every migration completes and finishes at
+most 3s later than a failure-free run, with most of that delay due to failure detection.
 %Recovery is forward-only, so a crash repeats at most the chunk that was in flight.
 
 The impact of \OurImplementation{} is significant, as it allows data rebalancing actions in replicated KVSs that preserve the performance allowed by high-speed network links and multi-core CPUs, avoiding penalties that replication protocols pose today.
