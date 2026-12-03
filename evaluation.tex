@@ -262,10 +262,8 @@ The four chunks of a pair spend 2.04s in chain replication and still reach a maj
     S6  & data on recipient leader and on F1 but not F2  & 10.09 & 3.35 \\
     \bottomrule
   \end{tabular}
-  \caption{The six crash scenarios. S1--S3 differ in which leader crashes, and S4--S6 in how
-  far the chunk in flight had travelled when the crash happened. \emph{Durable} is the time
-  from the kill until the first chunk that the donor sends after the crash is durable on a
-  majority.}
+  \caption{The six crash scenarios. In S1--S3 a different leader crashes, and in S4--S6 the
+  recipient leader crashes at a different point in the replication of the chunk in flight.}
   \label{tab:scenarios}
 \end{table}
 
@@ -319,6 +317,9 @@ Rocksteady.
 We crash a leader by sending \texttt{SIGKILL} to its Redis process, and we do not restart it.
 A script follows the logs of the store and sends the signal when the migration reaches the
 point that the scenario targets (Table~\ref{tab:scenarios}).
+Table~\ref{tab:scenarios} lists, for each scenario, the duration of the migration and the time
+from the kill until the first chunk that the donor sends after the crash is durable on a
+majority (\emph{Durable}, 1.85s to 3.35s).
 
 Fig.~\ref{fig:grid6} shows what the YCSB clients see, with a dashed line at the crash.
 The throughput falls to nearly zero in every scenario, but the cluster as a whole does not
