@@ -39,11 +39,7 @@ latex.out/
 *.swp
 *.bak
 
-## Raw experiment logs (~660 MB). They live next to the scripts that read them, in
-## experiments/*/data/, so `make` can redraw every figure from them, but they are far
-## too large for git. The rendered PDFs under experiments/*/figures/ and the small
-## derived JSON/CSV under experiments/*/derived/ are committed, so a clone without the
-## logs still compiles the paper.
+## Figure scripts and data live outside this repository; only rendered PDFs stay here.
 experiments/*/data/
 
 ## Dated pre-reorg snapshots of the sources. They were tracked until 2026-11-23 and

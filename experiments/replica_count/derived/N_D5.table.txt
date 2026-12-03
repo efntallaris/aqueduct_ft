@@ -1,2 +1,0 @@
-== HEALTHY  no fault (t=0 is the migration start)
-wrote derived/N_D5.png
