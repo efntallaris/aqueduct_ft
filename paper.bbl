@@ -68,6 +68,11 @@ Giuseppe DeCandia, Deniz Hastorun, Madan Jampani, Gunavardhan Kakulapati, Avinas
 Dynamo: Amazon’s highly available key-value store.
 In {\em ACM Symposium on Operating System Principles}, 2007.
 
+\bibitem{demers-epidemic}
+Alan Demers, Dan Greene, Carl Hauser, Wes Irish, John Larson, Scott Shenker, Howard Sturgis, Dan Swinehart, and Doug Terry.
+Epidemic algorithms for replicated database maintenance.
+In {\em Proceedings of the Sixth Annual ACM Symposium on Principles of Distributed Computing (PODC '87)}, pages 1--12, 1987.
+
 \bibitem{cloudlab}
 Dmitry Duplyakin, Robert Ricci, Aleksander Maricq, Gary Wong, Jonathon Duerig, Eric Eide, Leigh Stoller, Mike Hibler, David Johnson, Kirk Webb, Aditya Akella, Kuangching Wang, Glenn Ricart, Larry Landweber, Chip Elliott, Michael Zink, Emmanuel Cecchet, Snigdhaswin Kar, and Prabodh Mishra.
 The design and operation of {CloudLab}.

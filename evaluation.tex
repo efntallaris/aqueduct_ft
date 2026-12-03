@@ -75,7 +75,6 @@ Fig.~\ref{fig:healthy}a) and need 2.26s, 2.26s and 2.42s for their four chunks.
 In total the 65GB move in 7.09s, of which 6.07s are the twelve chunk copies.
 During a transfer we measure 85.7Gb/s on the link, 86\% of its capacity.
 
-The clients barely notice.
 Before the migration the throughput is 158.6Kops/s and the mean read and write latencies are
 both 5.0ms.
 At its lowest point the throughput is 3.9\% below that level, and neither mean latency
@@ -173,9 +172,8 @@ The impact on the throughput during the migration is negligible on YCSB-B.
 At their lowest point the two arms are 2.4\% and 2.7\% below their pre-migration level, for a
 single second.
 On YCSB-A the dip is 4.8\% and 4.5\%, which is still negligible compared to the
-70\% that Rocksteady loses.
-The dip is the same with and without replication.
-It comes from the migration and not from replicating it.
+70\% that Rocksteady loses (Sec.~\ref{sec:eval-rocksteady}).
+Since the dip is the same with and without replication, it is caused by the migration itself.
 Only the 99.9th percentile of \OurImplementation{} rises inside the migration window, and it falls back when
 the migration ends.
 
@@ -301,14 +299,12 @@ The picture is the same on YCSB-A (Figs.~\ref{fig:sota-ft-a} and~\ref{fig:sota-r
 Rocksteady falls from 230.3 to 69.2Kops/s (70\% again) and stays below its
 pre-migration level for the 80s of its migration.
 
-The difference comes from how each protocol moves the data.
 Rocksteady transfers ownership when the migration starts and pulls the records on demand
-afterwards.
-The clients are served by a partly migrated store until the migration ends.
-\OurImplementation{} moves one chunk at a time, and a chunk changes owner only after it is durable at the
-recipient.
-Its degraded window is therefore bounded by the 7.09s of the migration, instead of lasting
-tens of seconds.
+afterwards, serving the clients from a partly migrated store until the migration ends.
+\OurImplementation{} moves one chunk at a time, and the clients read a chunk from both leaders
+until it is durable at the recipient (Sec.~\ref{sec:serving-during-migration}).
+Its degraded window is bounded by the 7.09s of the migration, against the 80s to 81s of
+Rocksteady.
 
 \begin{figure*}[t]
   \centering
@@ -328,7 +324,8 @@ Fig.~\ref{fig:grid6} shows what the YCSB clients see, with a dashed line at the 
 The throughput falls to nearly zero in every scenario, but the cluster as a whole does not
 become unavailable.
 Only the slots of the crashed leader are, and the YCSB threads that ask for keys in these
-slots block until the new leader serves them.
+slots block until the new leader serves them (each thread waits for its reply, so most threads
+end up waiting on these slots).
 The median key outside the crashed shard group is served again within 0.28s, and the slowest
 one within 2.37s.
 The mean read spikes to 50ms at worst and the mean write to 43ms, and both recover to below
@@ -343,7 +340,7 @@ In our runs a new leader starts serving 1.07s to 1.74s after the kill, and almos
 this time goes to detecting the failure and not to the election itself.
 The repair comes on top of this and costs 0.6s to 1.7s.
 On average over the six scenarios, detection and election take 1.44s and the repair 1.02s,
-i.e., 58\% of the 2.46s of a recovery is spent in Raft and not in our migration protocol.
+i.e., 58\% of the 2.46s of a recovery is spent in Raft.
 A lower election timeout would reduce this part.
 
 \paragraph{Breakdown}
@@ -364,23 +361,22 @@ the original period.
 The crash cuts $C_1$ in transit (Fig.~\ref{fig:crashes}b).
 The new donor leader reads its log, learns from the \texttt{QUERY\_STATE} reply that $C_1$
 never arrived, and sends it again.
-Keys that the migration had already handed over lose 0.24s.
-Keys still on the donor wait for the election and lose 1.41s.
+Keys that the migration had already handed over are unavailable for 0.24s, while keys still on
+the donor wait for the election and are unavailable for 1.41s.
 
 \paragraph{S3, both leaders}
 Killing both leaders cuts $C_1$ on both sides at once (Fig.~\ref{fig:crashes}c).
 The two elections run at almost the same time.
-The donor then resends $C_1$, and the rest of the migration moves forward at the original
-period.
+The donor then resends $C_1$, which is durable 2.80s after the kill (Table~\ref{tab:scenarios}),
+and the rest of the migration moves forward at the original period.
 
 \paragraph{S4, data only on the leader}
 The original leader receives $C_1$, but we stop the chain replication and the index update at
 the recipient leader.
 As a result, no follower holds $C_1$ when the recipient leader crashes
 (Fig.~\ref{fig:crashes}d).
-In this case, no follower in the shard group has the data.
 Once a new recipient leader is elected, the donor finds that $C_1$ never finished and
-retransmits it.
+retransmits it, and $C_1$ is durable 1.85s after the crash.
 The replicas kept forwarding $C_2$ while the leader was down.
 With the recipient shard group down to two nodes, both nodes form the majority and there is no
 async replication.
@@ -400,7 +396,8 @@ F1 wins the election and already has $C_2$ in its buffers, and the donor does no
 The donor sends $C_3$ next, and $C_3$ is durable 3.35s after the crash.
 Its chain replication overlaps the forwarding of $C_2$ on the one follower the shard group
 has left.
-Both stretch to about 0.8s instead of 0.51s.
+Both stretch to about 0.8s instead of 0.51s, and the index update of $C_3$, which waits for F1
+to hold each block, takes 0.76s.
 
 \paragraph{Across the crashes}
 What a crash costs is mostly the wait for the new leader.
@@ -420,11 +417,11 @@ Fig.~\ref{fig:replicas} shows the four chunks of one pair in the same no-fault m
 with 3 replicas at the recipient (Fig.~\ref{fig:replicas}a) and with 5
 (Fig.~\ref{fig:replicas}b).
 
-The donor transfer and the index update of a chunk have the same duration(0.50s, 0.51s).
+The donor transfer and the index update of a chunk have the same duration (0.50s and 0.51s).
 What differs is the chain replication.
 Three replicas have a majority of two, the leader and F1.
 A chunk is durable after the one hop leader$\rightarrow$F1, and this hop takes 0.51s.
-With five replicas one more hop must be reached to reach majority (F1$\rightarrow$F2), and the
+With five replicas one more hop is needed to reach a majority (F1$\rightarrow$F2), and the
 two hops together take 1.07s to 1.26s.
 The last chunk, $C_4$, is durable at 2.22s with three replicas and at 2.99s with five.
 The async chain replication brings the data to the replicas outside the majority.

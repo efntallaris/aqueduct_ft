@@ -15,13 +15,12 @@ We use Redis Cluster for the slot-based partitioning, and each shard group repli
 with the RedisRaft module~\cite{redisraft}.
 The migration protocol itself is about 4k lines of code on top of these components.
 
-The implementation keeps the replication path and the data path separate.
 The two leaders exchange their control messages as ordinary Redis commands over TCP, and the six
 entries of Table~\ref{tab:log-entries} are implemented as new entry types in the RedisRaft
-module.
-The data of a chunk uses neither of the two.
-It is moved with one-sided RDMA writes through \texttt{libibverbs}.
-The followers answer in the \texttt{AppendEntries} responses of RedisRaft, and each leader runs
+module, while the data of a chunk uses neither of the two and is moved with one-sided RDMA
+writes through \texttt{libibverbs}.
+The followers send their status reports (Sec.~\ref{sec:status-report}) in the
+\texttt{AppendEntries} responses of RedisRaft, and each leader runs
 the migration transaction and the transactions of its chunks in a dedicated migration thread.
 
 
@@ -63,9 +62,9 @@ In this case it sets the flag when the pull completes.
 
 After the blocks of $C_i$ have arrived, the recipient is still not able to serve them, because
 its index has no entries for their keys.
-The index update walks over the blocks and inserts their keys into the index.
-It runs on background threads and takes fine-grained locks on the dictionary, so that it does
-not interfere with the threads that serve requests.
+The index update walks over the blocks and inserts their keys into the index, running on
+background threads and taking fine-grained locks on the dictionary so that it does not interfere
+with the threads that serve requests.
 
 Clients issue writes on the recipient side, during the index update.
 They write keys of $C_i$ at the recipient leader from \texttt{TXN\_START($C_i$)} on.
@@ -77,60 +76,61 @@ value.
 
 A follower runs the same index update when it receives \texttt{CHAIN\_DONE($C_i$)} from its
 predecessor.
-\texttt{TRANSFER\_DURABLE($C_i$)} waits only for the index update of the leader, which means
-that a follower may still be indexing $C_i$ after the chunk has committed.
-If such a follower becomes the leader, it restarts the index update of $C_i$
+\texttt{TRANSFER\_DURABLE($C_i$)} waits only for the index update of the leader, and a
+follower may still be indexing $C_i$ after the chunk has committed.
+If such a follower becomes the leader, it starts the index update of $C_i$
 (Sec.~\ref{sec:failure-handling}).
 
 
 \subsection{Consistency of the index update}
 \label{sec:index-consistency}
 
-During a migration the index of the recipient is written both by the replicated log, with the
-client writes, and by the index update, with the keys of the migrated blocks.
-Nothing orders these two writers.
-Still, when both write the same key, the value from the log must win, and we enforce this with
-three rules.
-First, an index update thread inserts a key of a block only if the key is not in the index.
-Second, applying a log entry always writes to the index.
-Third, an index update thread skips every key that has a tombstone.
+A key-value pair that arrives through the replicated log always dominates the copy that arrives
+in the migrated blocks, in whatever order the two reach the recipient.
+Three rules give this.
+An index update thread installs a key from a block only if the key is absent from the index,
+applying a log entry always writes the index, and an index update thread skips every key that
+carries a tombstone.
 
-We now argue that the three rules give external consistency.
-Take a key-value pair $(K,V)$ that arrives with the migration, and a later version $(K,V')$
-written by a client during the migration.
-The two can be inserted in either order.
+To demonstrate why this provides external consistency,
+consider a key-value pair $(K,V)$ that the migration brings in from another node, and a later version $(K,V')$ that a client writes during the migration.
+
+There are two possible orders of insertion:
 \begin{itemize}
 \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
-\item $(K,V)$ is inserted first and $(K,V')$ second. $V'$ overwrites $V$ due to the second rule, and the index ends up with the later version.
-\item $(K,V')$ is inserted first and $(K,V)$ second. The key is already in the index, so by the first rule $V$ is not inserted. $V$ can only be the older version, since it comes from the migration.
+\item $(K,V)$ is inserted before $(K,V')$. This results in $V'$ overwriting $V$, which is correct since $V'$ is a later version. 
+\item $(K,V')$ is inserted before $(K,V)$. In this case $V$ is rejected because it comes through migration and thus we know that it must be an older version.
 \end{itemize}
-Deletes are the reason for the third rule.
-If a client deletes $K$ before the index update reaches $(K,V)$, the key is not in the index at
-that time, and without a tombstone the first rule would insert the old $(K,V)$.
+
 
 A third case is the following sequence being presented to the index: $(K,V')$, $del(K)$, $(K,V)$.
-In this case $del(K)$ leaves a tombstone after deleting $(K,V')$. The tombostone suffices to reject $(K,V)$, which is an older version.
+In this case $del(K)$ leaves a tombstone after deleting $(K,V')$. The tombstone suffices to reject $(K,V)$, which is an older version.
+The same holds when a client deletes $K$ while the migrated $(K,V)$ is the only version and has
+not been indexed yet.
+The key is not in the index at that time, but $del(K)$ still leaves a tombstone, and the index
+update later skips $(K,V)$.
 
-The rules also have to hold when the recipient leader crashes.
-Tombstones are created when a delete is applied from the log.
-Thus all replicas of the recipient shard group have the same tombstones, including the one
-that becomes the new leader.
-We clear the tombstones of $C_i$ only after every replica of the shard group has run its index
-update of $C_i$, which may be long after \texttt{TRANSFER\_DURABLE($C_i$)} commits.
-Suppose now that a follower is elected before it has finished indexing $C_i$.
-The tombstones of $C_i$ are still there, regardless of whether the chunk has committed, and the
-new leader restarts the index update of $C_i$ from the beginning.
-At this point its index already contains every committed write to $C_i$, so the restarted
-index update only adds keys that no log entry has touched.
-The three cases above therefore apply to the restarted index update as well.
+The tombstones are synchronised through the log as well, so every replica of the recipient
+shard group holds the same ones, and a newly elected leader finds the tombstones of $C_i$
+already in place.
+A replica clears the tombstones of $C_i$ only after its index update of $C_i$ has finished, which
+may be after \texttt{TRANSFER\_DURABLE($C_i$)} commits, so a follower that is elected while it is still
+indexing $C_i$ has the tombstones of $C_i$ in place.
+The crash of a recipient leader therefore does not affect the cases above.
+The new leader runs the index update of $C_i$ again from the start, over an index that already
+holds every committed write of $C_i$ and over the tombstones the log has synchronised, so the
+replay can only fill in keys that the log never touched.
+It cannot overwrite a value that a client wrote during the migration, and it cannot bring back
+a key that was deleted.
 
 \subsection{Failure handling}
 \label{sec:failure-handling}
 
 A crashed node loses data related to migration, and in-memory state related to replication
 chains, since all of them live in memory.
-Upon crash, the newly elected leader reads the log and then rebuilds the soft state and repairs
-the chain with the replicas that are still alive.
+Upon crash, the newly elected leader reads the log and then rebuilds the soft state (the
+\texttt{TRANSFERRED} flags and the status of the chain links, Sec.~\ref{sec:status-report}) and
+repairs the chain with the replicas that are still alive.
 
 \begin{figure}[t]
   \centering
@@ -146,10 +146,16 @@ On the donor side, the donor waits for the \texttt{commit} of the recipient afte
 \texttt{RDMA\_DONE($C_i$)}.
 When this wait times out, the donor sends \texttt{QUERY\_STATE($C_i$)} to the recipient leader
 (described below).
-If the recipient leader has failed in the meantime, the donor first locates its successor.
+On the recipient side, each replica keeps a timeout for its successor in the chain (described
+below).
+If the recipient leader has failed while the donor waits, the donor learns the new leader from the
+cluster metadata (the members and the current leader of each shard group), which the nodes
+propagate with a gossip protocol~\cite{demers-epidemic}, as in Redis Cluster~\cite{redisclusterconfig}, and until then
+it keeps repeating its query.
 A newly elected recipient leader has no knowledge of which followers hold $C_i$.
-We let it wait for one round of \texttt{AppendEntries} responses first.
-These responses contain the \texttt{TRANSFERRED} flags of the followers.
+Before it resumes $C_i$ or answers a \texttt{QUERY\_STATE($C_i$)}, we let it wait for one round
+of \texttt{AppendEntries} responses, which contain the \texttt{TRANSFERRED} flags of the
+followers.
 A follower that does not respond in this round is assumed not to hold the chunk.
 This assumption is conservative.
 The leader still needs $f$ followers to report $C_i$ before it commits
@@ -167,27 +173,24 @@ If the flag is not set, the recipient leader asks the other replicas, fetches th
 whose flag is set, and then answers \texttt{TRANSFERRED}.
 The answer is \texttt{MISSING} only if no live replica holds the data.
 
-The donor handles the three answers differently.
 If the answer is \texttt{DURABLE}, the donor commits \texttt{DONE($C_i$)}, just as it does when
 it receives a \texttt{commit}.
 If the answer is \texttt{MISSING}, the donor has to transfer the chunk again, and it starts over
 from \texttt{prepare}.
 If the answer is \texttt{TRANSFERRED}, the donor waits and repeats the query later.
-It does the same when a query gets no answer and after it has transferred $C_i$ again.
-In all these cases it keeps asking until it sees either a \texttt{commit} or a \texttt{DURABLE}
-answer.
-Note that the replicas that hold the data may crash after a \texttt{TRANSFERRED} answer.
-In that case the recipient leader asks for the data again.
+It does the same when a query gets no answer and after it has transferred $C_i$ again, and it
+keeps asking until it sees either a \texttt{commit} or a \texttt{DURABLE} answer.
+If every replica holding the data, the recipient leader included, crashes after a
+\texttt{TRANSFERRED} answer, the next query returns \texttt{MISSING} and the donor transfers
+the chunk again.
 
 \subsubsection{Donor leader}
 After a crash of the donor leader, the new donor leader reconstructs the migration from its log.
-The log tells it if a migration is in progress.
-This is the case when there is a \texttt{TXN\_MIGRATION\_START} without the matching
+A migration is in progress if the log has a \texttt{TXN\_MIGRATION\_START} without the matching
 \texttt{TXN\_MIGRATION\_DONE}.
-The new leader then first resumes the chunks that have a \texttt{START($C_i$)} and no
-\texttt{DONE($C_i$)}.
-It handles them one at a time and sends a \texttt{QUERY\_STATE($C_i$)} for each of them, to
-learn how far the chunk had progressed.
+The new leader first resumes, one at a time, the chunks that have a \texttt{START($C_i$)} and
+no \texttt{DONE($C_i$)}, sending a \texttt{QUERY\_STATE($C_i$)} for each of them to learn how
+far the chunk had progressed.
 The donor still has the data of these chunks, because it keeps $C_i$ in its index until
 \texttt{DONE($C_i$)} commits.
 Afterwards it starts the remaining chunks of \texttt{TXN\_MIGRATION\_START}, i.e., those with
@@ -198,46 +201,51 @@ When all chunks have their \texttt{DONE($C_i$)}, the leader appends
 \subsubsection{Recipient leader}
 Recovering from a crash of the recipient leader takes more steps, because the data in flight is
 at the recipient.
-For chunks whose \texttt{TRANSFER\_DURABLE($C_i$)} has already committed there is nothing to
-transfer and no chain to rebuild.
+For chunks whose \texttt{TRANSFER\_DURABLE($C_i$)} has already committed the donor has nothing
+to transfer.
 If the old leader crashed before it informed the donor, the donor learns it from its next
 \texttt{QUERY\_STATE($C_i$)}, which returns \texttt{DURABLE}.
-However, the index of the new leader may not yet contain all keys of such a chunk, because as
+If the new leader does not hold the blocks of such a chunk, it pulls them from a replica that
+does (Sec.~\ref{sec:status-report}).
+The replicas outside the majority may still be receiving such a chunk, and the new leader learns
+from the \texttt{AppendEntries} responses whether a chain is still active for it.
+If there is none, it rebuilds the chain and transfers $C_i$ to the replicas that still miss it
+(Sec.~\ref{sec:chain}).
+The index of the new leader may still not contain all keys of such a chunk, because as
 a follower it was indexing $C_i$ in the background and nothing waited for this to finish.
-Right after its election the new leader restarts the index update of every chunk whose blocks
-it still holds (Sec.~\ref{sec:index-consistency}).
-It does this for committed chunks as well.
+Right after its election the new leader starts the index update of every chunk whose index
+update it had not finished as a follower (Sec.~\ref{sec:index-consistency}), committed chunks
+included.
 
 Next, the new leader resumes, one at a time, the chunks that have \texttt{TXN\_START($C_i$)} in
 the log but no \texttt{TRANSFER\_DURABLE($C_i$)}.
-The leader needs the chunk locally first.
-The data is pulled from a live replica $R_j$ with $\texttt{TRANSFERRED}[R_j][C_i]$ set
-(Sec.~\ref{sec:status-report}).
-Otherwise the donor sends the chunk again.
-The donor also resends $C_i$ on its own when its timeout expires.
-Also in the case that the recipient leader crashed in the middle of a transfer from the donor
-leader and never received $C_i$.
+The leader needs the chunk locally first, and pulls the data from a live replica $R_j$ with
+$\texttt{TRANSFERRED}[R_j][C_i]$ set (Sec.~\ref{sec:status-report}).
+If no such replica exists, the next \texttt{QUERY\_STATE($C_i$)} of the donor returns
+\texttt{MISSING} and the donor sends the chunk again.
+This is also the case when the recipient leader crashed in the middle of a transfer from the
+donor leader and no replica received $C_i$.
 Over the replicas that still miss $C_i$ a new chain is built (Sec.~\ref{sec:chain}), with the
 chain replication and the index update of $C_i$ (Sec.~\ref{sec:index_updating}) running in
 parallel.
 
-Only with the data on $f+1$ replicas and the index update of the new leader finished is
-\texttt{TRANSFER\_DURABLE($C_i$)} committed (Sec.~\ref{sec:status-report}).
-Note that if all replicas that held the data have crashed, this majority can form only after
+The new leader commits \texttt{TRANSFER\_DURABLE($C_i$)} once the data is on $f+1$ replicas and
+its own index update has finished (Sec.~\ref{sec:status-report}).
+If all replicas that held the data have crashed, this majority can form only after
 the data has arrived again.
 
 \subsubsection{Replica crashes and chain repair}
-A follower crash breaks the chain at that replica.
-Each replica keeps a timeout for its successor in order to detect this.
+A follower crash breaks the chain at that replica, and to detect this each replica keeps a
+timeout for its successor.
 The timeout starts when the replica forwards $C_i$ and stops when the successor confirms that
 it holds the chunk.
 If the timeout expires, the replica reports it to the leader in its next acknowledgement of the
 leader's replication messages.
 A broken RDMA connection is reported in the same way, without waiting for the timeout.
 
-The leader then repairs the chain.
-It moves the unreachable replica to the end of the chain and connects its predecessor to the
-replica that followed it, which drops its timeout on the unreachable replica.
+The leader then repairs the chain by moving the unreachable replica to the end of the chain and
+connecting its predecessor to the replica that followed it, which drops its timeout on the
+unreachable replica.
 Forwarding of $C_i$ resumes from the nearest upstream replica $R_j$ (with
 $\texttt{TRANSFERRED}[R_j][C_i]$ set), or from the leader in case no such $R_j$ exists.
 The whole chunk is resent by the forwarding replica, without bookkeeping of the blocks it
@@ -246,14 +254,19 @@ already sent, as the blocks of $C_i$ are immutable during the transfer
 On rejoining, the crashed replica reports $\texttt{TRANSFERRED}[R_j][C_i]$ as cleared, and the
 leader appends it at the tail of the chain.
 
+A follower crash does not stop a migration in either shard group, which progresses as long as
+the shard group has a majority.
+The followers of the donor do not send data to the recipient, and their crash leaves no chain
+to repair.
+
 \subsubsection{Coordinator}
 The coordinator only plans the rebalance and issues the migrations.
 A rebalance is a set of pairwise migrations (one donor and one recipient shard group each),
 with the donor leader in charge of a pair after \texttt{TXN\_MIGRATION\_START} commits
 (Sec.~\ref{sec:migration-protocol}).
-A crash of the coordinator after that commit leaves the pair unaffected.
+If the coordinator crashes after that commit, the pair is not affected.
 There is no commit protocol across the pairs, as no migration aborts
 (Sec.~\ref{sec:migration-state}).
 A majority alive in every shard group is enough for the rebalance to complete.
-After a coordinator crash, its persisted plan tells which migrations to reissue, i.e., those
-without a committed \texttt{TXN\_MIGRATION\_START}.
+After a coordinator crash, the migrations to reissue are those of its persisted plan without a
+committed \texttt{TXN\_MIGRATION\_START}.
