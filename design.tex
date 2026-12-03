@@ -78,8 +78,8 @@ they hold~(step~\mstep{4}).
 Once a majority holds $C_i$~(step~\mstep{5}) the recipient leader commits
 \texttt{TRANSFER\_DURABLE($C_i$)}~(step~\mstep{6}), and the donor leader records the outcome
 with \texttt{DONE($C_i$)}~(step~\mstep{7}).
-The donor leader also commits \texttt{TXN\_MIGRATION\_START} before the first chunk and
-\texttt{TXN\_MIGRATION\_DONE} after the last, which the figure does not show.
+Before the first chunk the donor leader commits \texttt{TXN\_MIGRATION\_START}, and after the
+last one \texttt{TXN\_MIGRATION\_DONE}, which are not shown in Fig.~\ref{fig:migration_flow}.
 
 \begin{figure}[t]
   \centering

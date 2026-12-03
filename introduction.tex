@@ -14,7 +14,7 @@ Data migration in KVSs has been a focus of research in recent years~\cite{rockst
 As a result the performance of data migrations is impacted significantly in replicated setups.  Additionally, the progress state of a data migration is not reliably maintained; as such, when either of the nodes involved crashes, data migration may be left in an intermediate state~\cite{rocksteady,remus,squall}.
 
 In this paper, we present \OurImplementation{}, a distributed KVS that integrates data migration with data replication, for efficiency and robustness.  
-\OurImplementation{} enriches a data-migration protocol between a {\em donor} and a {\em recipient} replica-group, with three key capabilities: 1) A chain-replication-based bulk-data-optimized RDMA data path that bypasses the standard data-replication data path of typical LRPs.  Migrated data (which are typically transfered in bulk, for high performance) moves from leader of the replica group to the followers using RDMA~\cite{Infiniband-spec} in a chain-replicated manner. 2) Spliting the overal transfer into chunks allows for pipelining on different links; 3) Reliable recording of the migration protocol's progress using the standard LRP, allowing for recovery and eventual completion of the data migration. \OurImplementation{} is able to recover upon crash of either side (donor or
+\OurImplementation{} enriches a data-migration protocol between a {\em donor} and a {\em recipient} shard group, with three key capabilities: 1) A chain-replication-based bulk-data-optimized RDMA data path that bypasses the standard data-replication data path of typical LRPs.  Migrated data (which are typically transfered in bulk, for high performance) moves from leader of the shard group to the followers using RDMA~\cite{Infiniband-spec} in a chain-replicated manner. 2) Spliting the overal transfer into chunks allows for pipelining on different links; 3) Reliable recording of the migration protocol's progress using the standard LRP, allowing for recovery and eventual completion of the data migration. \OurImplementation{} is able to recover upon crash of either side (donor or
 recipient leader) by replaying the migration's actions from the replicated log, rather than
 aborting the migration completely.
 As a result of these enhancements, \OurImplementation{} turns a LRP to being migration-aware and performance-optimized for bulk data transfers, while also being able to recover from failures.
@@ -52,9 +52,9 @@ This paper makes the following contributions:
 \item \OurImplementation{} integrates the data migration and replication protocols for efficiency and robustness.
 Migrated data is transferred over an efficient data-path using one-sided RDMA, separate from the replication protocol's standard data path, achieving high-speed pipelined data trasnfers over the network.  
 \item 
-\OurImplementation{} reliably records the progress of data migration, making it recoverable and failure-atomic.  After a leader crash the recovery of a recipient replica-group, a newly elected leader resumes data transfers and eventually completes a data migration (as long as a majority of replicas survive).
+\OurImplementation{} reliably records the progress of data migration, making it recoverable and failure-atomic.  After a leader crash the recovery of a recipient shard group, a newly elected leader resumes data transfers and eventually completes a data migration (as long as a majority of replicas survive).
 \item In our experiments, \OurImplementation{} can move 65GB of data in 7.09s while the clients do
-not see any impact in throughput nor latency.
+not see any impact in throughput nor average latency.
 Rocksteady~\cite{rocksteady} loses 70\% of its throughput on both YCSB-A and YCSB-B
 workloads, while the migration takes 80 and 81 seconds.
 On the other hand, \OurImplementation{} has no measurable impact.

@@ -165,11 +165,12 @@ H3, H5 = hosts_of(d3, r3), hosts_of(d5, r5)
 # At one column the lanes sit ~0.25 in apart, which is less than two lines of 7.5 pt type,
 # so all but the longest name is kept on one line and the left margin is widened for them
 # rather than wrapping them into each other (AqRaft 2026-11-20).
-# "Donor to recipient transfer", not just "Donor": this figure draws that transfer once,
-# where the crash-suite panels draw the same span twice, once per side.
-LANES = (["Donor to recipient\ntransfer", "Index update", "Chain replication", "Async chain replication"]
+# "Donor", the same name the crash-suite panels and the no-fault figure use for this lane.
+# This figure draws the span once where those draw it twice, once per side, but one paper
+# should not give the same lane three names (AqRaft 2026-12-03).
+LANES = (["Donor", "Index update", "Chain replication", "Async chain replication"]
          if WIDTH >= 6 else
-         ["Donor to recipient\ntransfer", "Index update", "Chain replication", "Async chain\nreplication"])
+         ["Donor", "Index update", "Chain replication", "Async chain\nreplication"])
 # DROP_LANES leaves lanes out by key, as paper_recovery.py's knob of the same name does.
 # The lane names and the four spans are positional, so both are filtered together. The
 # paper drops "idx": the index update reads 0.51 s four times in BOTH blocks, which is the

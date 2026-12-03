@@ -36,7 +36,7 @@ decreases as $k$ grows (Fig.~\ref{fig:topo-model}).
 %A migration is then a sequence of chunk transfers rather than a single one, and every chunk has to be made durable on its own.
 
 \paragraph{Goal 2: Migrations should be failure-atomic}
-Migration of a chunk spans $n$ replicas and is typically triggered when a node (replica group) is overloaded~\cite{rocksteady,squall}. If the migration protocol cannot handle process crashes, this can leave a migration in an intermediate state where a slot may end up owned by both shard groups or neither.
+Migration of a chunk spans $n$ replicas and is typically triggered when a node (shard group) is overloaded~\cite{rocksteady,squall}. If the migration protocol cannot handle process crashes, this can leave a migration in an intermediate state where a slot may end up owned by both shard groups or neither.
 If ownership is transferred early to the recipient, upon crash the clients read from a
 recipient that does not hold the keys yet, so a key that exists is reported as
 missing~\cite{albatross}.
