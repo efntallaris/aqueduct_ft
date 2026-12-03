@@ -36,22 +36,12 @@ decreases as $k$ grows (Fig.~\ref{fig:topo-model}).
 %A migration is then a sequence of chunk transfers rather than a single one, and every chunk has to be made durable on its own.
 
 \paragraph{Goal 2: Migrations should be failure-atomic}
-Migration of a chunk spans $n$ replicas and is typically triggered when a node (shard group) is overloaded~\cite{rocksteady,squall}. If the migration protocol cannot handle process crashes, this can leave a migration in an intermediate state where a slot may end up owned by both shard groups or neither.
-If ownership is transferred early to the recipient, upon crash the clients read from a
-recipient that does not hold the keys yet, so a key that exists is reported as
-missing~\cite{albatross}.
+Most of the past research works on data migration in KVSs focus on performance of the failure-free path, leaving the case of operation under failures as out of scope~\cite{fulva,netmigrate} or show significant performance degradation when interoperating with data replication~\cite{rocksteady}.  In the case of replicated KVSs, where a crash of the group leader can be handled via leader election, a newly elected leader has no state to resume the migration.
+If the migration protocol cannot handle process crashes, this can leave a migration in an intermediate state where a slot may end up owned by both shard groups or neither.   \OurImplementation{} leverage the replication protocol of a KVS to maintain the progress of the migration protocol over time, and thus has the necessary state to correctly resume migration after a crash.
 
-A shard group makes data durable on a majority through a replicated log along its \emph{replication path}~\cite{raft,paxos-simple}. Migration in such cases runs as an independent task not considering the replication protocol~\cite{fulva,remus}, and handling of failures is provided by the migration mechanism.
-A newly elected leader has no state to resume the migration and in some cases is forced to abandon a migration that was about to complete. The migration therefore cannot be transactional.
+%Migration of a chunk spans $n$ replicas and is typically triggered when a node (replica group) is overloaded~\cite{rocksteady,squall}. 
+%If ownership is transferred early to the recipient, upon crash the clients read from a recipient that does not hold the keys yet, so a key that exists is reported as missing~\cite{albatross}.
+%A shard group makes data durable on a majority through a replicated log along its \emph{replication path}~\cite{raft,paxos-simple}. Migration in such cases runs as an independent task not considering the replication protocol~\cite{fulva,remus}, and handling of failures is provided by the migration mechanism.
+%The migration therefore cannot be transactional.
 
-Other works focus on the failure-free migration and the performance aspect of it, leaving the crashes during migration out of scope~\cite{netmigrate}. Thus the progress of migration does not benefit from the guarantees the store already provides.
-
-Systems that do handle crashes pay for it outside the log.
-Rocksteady~\cite{rocksteady}, for example, hands ownership to the recipient at the start and
-postpones making the migrated records durable on a majority of the recipient group.
-If either side crashes it returns ownership to the donor and recovers the donor from the
-logs of both servers, which is more expensive than a normal recovery.
-In both cases the state of the migration lives outside the replication path, so a crash
-costs either the migration itself or a recovery heavier than the store's own.
-
-We next describe the \OurImplementation{} protocols that achieve both properties.
+We next describe the \OurImplementation{} protocols that achieve both goals.

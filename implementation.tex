@@ -1,4 +1,4 @@
-\section{Implementation}
+\section{Implementation details}
 \label{sec:implementation}
 
 In this section we describe the prototype of \OurImplementation{}, how it manages the RDMA
@@ -107,6 +107,9 @@ The two can be inserted in either order.
 Deletes are the reason for the third rule.
 If a client deletes $K$ before the index update reaches $(K,V)$, the key is not in the index at
 that time, and without a tombstone the first rule would insert the old $(K,V)$.
+
+A third case is the following sequence being presented to the index: $(K,V')$, $del(K)$, $(K,V)$.
+In this case $del(K)$ leaves a tombstone after deleting $(K,V')$. The tombostone suffices to reject $(K,V)$, which is an older version.
 
 The rules also have to hold when the recipient leader crashes.
 Tombstones are created when a delete is applied from the log.
