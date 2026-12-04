@@ -20,43 +20,83 @@
   \label{fig:healthy}
 \end{figure*}
 
+\paragraph{Setup}
+\label{sec:eval-setup}
 
-We evaluate \OurImplementation{} by migrating data on a running Redis cluster under a YCSB~\cite{ycsb}
-workload.
+Our evaluation consists of 12 C6220 nodes in CloudLab~\cite{cloudlab}, each one consisting of 28-core CPU, 128GB of DRAM, and 100Gbit RDMA enabled link. 
+Initially we run a Redis Cluster with 3 shard groups that expands to 6 shard groups after elasticity action. 
+Each shard group has 3 replicas (unless othewise stated).
+
+The initial dataset size is 130GB with 127M key-value pairs of 1KB of size.
+At 20th second of the experiment we trigger elasticity action, from three shard groups to other three shard groups sequentially. 
+In total, 8190 slots are being migrated with total size of 65GB.
+The migration is splitted each donor-recipient pair migrates its slots in $k = 4$ chunks ($C_1$ to $C_4$) of 5.4GB each.
+In total 2732 slots being moved (21.6 GB) for each donor-recipient pair.
+During the experiment YCSB workload runs to measure the impact on the clients.
+We run two YCSB clients on two of the cloudlab nodes with 36 threads each run for the whole migration.
+We use the following YCSB workloads:
+\begin{itemize}
+  \item YCSB-A (50\% reads, 50\% writes)
+  \item YCSB-B (95\% reads, 5\% writes)
+\end{itemize}
+
+We run every experiment five times and report the median.
+We try to answer the following questions:
+\begin{itemize}
+  \item RQ1: What a migration costs to the clients when no node fails
+  \item RQ2: What replication costts in steady state, by running the same migration with and without replication
+  \item RQ3: How \OurImplementation{} compares with the state of the art
+  \item RQ4: Whether a migration still completes when a node crashes, and what is the recovery overhead
+  \item RQ5: What is the cost of bigger shard group of 5 replicas
+\end{itemize}
+
+\section{Evaluation}
+
+\label{sec:evaluation}
+
+\begin{figure*}[t]
+
+  \centering
+
+  \begin{subfigure}[b]{4.56in}
+
+    \centering
+
+    \includegraphics{experiments/crash_recovery/figures/HEALTHY.pdf}
+
+    \caption{the phases of all three donor--recipient pairs}
+
+    \label{fig:healthy-phases}
+
+  \end{subfigure}\hfill
+
+  \begin{subfigure}[b]{2.40in}
+
+    \centering
+
+    \includegraphics{experiments/crash_recovery/figures/healthy_ycsb.pdf}
+
+    \caption{what the clients see over the same run}
+
+    \label{fig:healthy-ycsb}
+
+  \end{subfigure}
+
+  \caption{No-fault migration.}
+
+  \label{fig:healthy}
+
+\end{figure*}
+
+\paragraph{Setup}
+
+\label{sec:eval-setup}
+
 We first look at a migration with no faults (Sec.~\ref{sec:eval-healthy}) and at what
 replication costs (Sec.~\ref{sec:eval-replication}).
 We then compare against Rocksteady (Sec.~\ref{sec:eval-rocksteady}), crash leaders in the
 middle of a migration (Sec.~\ref{sec:eval-crashes}), and widen the recipient shard group
 from 3 to 5 replicas (Sec.~\ref{sec:eval-replicas}).
-
-\paragraph{Setup}
-\label{sec:eval-setup}
-We run the prototype in two configurations.
-\OurImplementation{} is the system of Sec.~\ref{sec:protocol}, with three replicas per shard group and the
-migration committed through the replicated log.
-\OurAblation{} is the same store without replication, as in the migration framework that it builds
-on~\cite{aqueduct}.
-The gap between the two is the cost of replication.
-
-Both run on 12 CloudLab~\cite{cloudlab} c6620 nodes, ten for the store and two for the
-clients.
-Each node has a 28-core Intel Xeon Gold 5512U at 2.1GHz, 128GB of memory and an Intel E810-C
-NIC, and the migration uses RDMA over a 100Gbit link.
-A store node hosts up to three replicas, always of different shard groups.
-
-The experiment is a scale-out.
-The Redis Cluster~\cite{redisclusterconfig} grows from 3 shard groups to 6, and three donors
-hand 2730 slots each to three recipients.
-The dataset is 130GB of 1KB key-value pairs (127.0 million), and the 8190 migrated slots hold
-65GB of it.
-The block size is 2MB.
-Each donor--recipient pair migrates its slots in $k = 4$ chunks ($C_1$ to $C_4$) of 5.4GB.
-
-Two YCSB clients with 400 threads each run for the whole migration.
-We use YCSB-A unless stated otherwise.
-Half of its requests are updates, and an update waits for a majority of the shard group.
-Secs.~\ref{sec:eval-replication} and~\ref{sec:eval-rocksteady} also use YCSB-B.
-We run every experiment five times and report the median.
 
 \subsection{Migration with no faults}
 \label{sec:eval-healthy}
@@ -430,5 +470,3 @@ It is not on the critical path in either run.
 It also has more hops to do with five replicas.
 Instead of the one hop F1$\rightarrow$F2, which takes 0.56s to 0.75s per chunk, it has the two
 hops F2$\rightarrow$F3$\rightarrow$F4, which take 1.08s to 1.10s.
-
-\FloatBarrier
