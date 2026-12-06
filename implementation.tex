@@ -161,6 +161,26 @@ This assumption is conservative.
 The leader still needs $f$ followers to report $C_i$ before it commits
 \texttt{TRANSFER\_DURABLE($C_i$)} (Sec.~\ref{sec:protocol}).
 
+% Fig. 4 (evaluation) is defined here so that it can float to the top of the
+% page where Sec. V starts: a figure* never lands on the page of its own source.
+\begin{figure*}[t]
+  \centering
+  \begin{subfigure}[b]{4.56in}
+    \centering
+    \includegraphics{experiments/crash_recovery/figures/HEALTHY.pdf}
+    \caption{Phase breakdown of migration with three donor-recipient pairs}
+    \label{fig:healthy-phases}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{2.40in}
+    \centering
+    \includegraphics{experiments/crash_recovery/figures/healthy_ycsb.pdf}
+    \caption{YCSB-B performance}
+    \label{fig:healthy-ycsb}
+  \end{subfigure}
+  \caption{No-fault migration.}
+  \label{fig:healthy}
+\end{figure*}
+
 \subsubsection{Querying the state of a chunk}
 The donor leader sends \texttt{QUERY\_STATE($C_i$)} to the recipient leader whenever it does not
 know how far a chunk has progressed.
