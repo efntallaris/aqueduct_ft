@@ -41,12 +41,42 @@ We try to answer the following questions:
 
 We run two YCSB clients on two of the CloudLab nodes, with 36 threads each, for the whole migration. We measure the throughput and the latencies (avg and tail 99.9th).
 
+\noindent\textbf{Migration phases.}
+We break down the migration of each chunk $C_i$ into four phases in 
+Figs.~\ref{fig:healthy}(a), \ref{fig:crashes} and \ref{fig:replicas}.
+
+\emph{Donor transfer} is the transfer of $C_i$ from the donor leader to the recipient leader.
+\emph{Index update} is the index update of $C_i$ on the recipient leader index(Sec.~\ref{sec:index_updating}).
+\emph{Chain replication} is the chain replication of $C_i$ until a majority of the recipient shard group has it (Sec.~\ref{sec:chain}).
+This time is until recipient leader has commited \texttt{TRANSFER\_DURABLE($C_i$)}, meaning $C_i$ is durable recipient shard group.
+\emph{Async chain replication} is the chain replication $C_i$ to the replicas outside the majority (Sec.~\ref{sec:status-report}).
+It runs after $C_i$ is durable and is not on the critical path of the migration.
+
 
 \subsection{Migration with no faults}
 \label{sec:eval-healthy}
 
 In this experiment we observe the phase breakdown of the migration (Fig.~\ref{fig:healthy}(a)) and the client-observed performance (YCSB-B performance) for the failure-free migration.
-\textcolor{red}{tbd introduce the phases.}
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics{experiments/baselines/figures/ablation_legend.pdf}\\[1pt]
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/ablation_5050.pdf}
+    \caption{YCSB-A (50/50)}
+    \label{fig:abl-5050}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/ablation_955.pdf}
+    \caption{YCSB-B (95/5)}
+    \label{fig:abl-955}
+  \end{subfigure}
+  \caption{\OurAblation{}(Without LRP) and \OurImplementation{}(with Raft).}
+  \label{fig:ablation}
+\end{figure}
 
 Each of the chunks takes 0.50s-0.51s for the transfer from the donor leader to the recipient leader.
 Then Index Update takes 0.50s-0.51s, and Chain Replication 0.50s-0.51s. Both phases start at the same time. The recipient leader starts chain replication to F1 and starts executing index update at the same time.
@@ -66,10 +96,6 @@ Overall, results demonstrate that \OurImplementation{} achieves fast data moveme
 \subsection{The cost of replication}
 \label{sec:eval-replication}
 
-
-
-
-\textcolor{red}{tbd add details about the experiments 3 vs 5}
 Fig. \ref{fig:ablation}(a,b) shows \OurAblation{} and \OurImplementation{} under YCSB-A and YCSB-B workloads.
 For YCSB-A (Fig.~\ref{fig:ablation}(a)), 
 before the migration, the two systems achieve 174.1Kops/s (\OurAblation{}) 
@@ -89,10 +115,30 @@ As for latencies, they are 1.74ms average latency and 13.98ms 99.9th latency (\O
 In the YCSB-A workload, the migration completed in 6.86s for \OurAblation{}, while for \OurImplementation{} it completed in 7.09s.
 In the YCSB-B workload, the migration completed in 7.02s for \OurAblation{}, while for \OurImplementation{} it completed in 7.32s.
 
-\textcolor{red}{As a conclusion, \OurImplementation{} can finish the migration in a similar time to \OurAblation{}, 
-with 10\% throughput and 12\% average latency overhead.}
+As a conclusion, \OurImplementation{} can finish the migration in a similar time to \OurAblation{}, 
+with 10\% throughput and 12\% average latency overhead.
 
 
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{experiments/baselines/figures/sota_ov_legend.pdf}\\[1pt]
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/sota_ov_5050.pdf}
+    \caption{YCSB-A (50/50)}
+    \label{fig:sota-a}\label{fig:sota-ft-a}\label{fig:sota-rs-a}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{1.62in}
+    \centering
+    \includegraphics{experiments/baselines/figures/sota_ov_955.pdf}
+    \caption{YCSB-B (95/5)}
+    \label{fig:sota-b}\label{fig:sota-ft-b}\label{fig:sota-rs-b}
+  \end{subfigure}
+  \caption{YCSB performance of \OurImplementation{} and Rocksteady}
+  \label{fig:sota}
+\end{figure}
 
 \begin{table}[!t]
   \centering\scriptsize
@@ -114,44 +160,6 @@ with 10\% throughput and 12\% average latency overhead.}
   recipient leader crashes at a different point in the replication of the chunk in flight.}
   \label{tab:scenarios}
 \end{table}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics{experiments/baselines/figures/ablation_legend.pdf}\\[1pt]
-  \begin{subfigure}[t]{1.62in}
-    \centering
-    \includegraphics{experiments/baselines/figures/ablation_5050.pdf}
-    \caption{YCSB-A (50/50)}
-    \label{fig:abl-5050}
-  \end{subfigure}\hfill
-  \begin{subfigure}[t]{1.62in}
-    \centering
-    \includegraphics{experiments/baselines/figures/ablation_955.pdf}
-    \caption{YCSB-B (95/5)}
-    \label{fig:abl-955}
-  \end{subfigure}
-  \caption{\OurAblation{}(Without LRP) and \OurImplementation{}(with Raft).}
-  \label{fig:ablation}
-\end{figure}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{experiments/baselines/figures/sota_ov_legend.pdf}\\[1pt]
-  \begin{subfigure}[t]{1.62in}
-    \centering
-    \includegraphics{experiments/baselines/figures/sota_ov_5050.pdf}
-    \caption{YCSB-A (50/50)}
-    \label{fig:sota-a}\label{fig:sota-ft-a}\label{fig:sota-rs-a}
-  \end{subfigure}\hfill
-  \begin{subfigure}[t]{1.62in}
-    \centering
-    \includegraphics{experiments/baselines/figures/sota_ov_955.pdf}
-    \caption{YCSB-B (95/5)}
-    \label{fig:sota-b}\label{fig:sota-ft-b}\label{fig:sota-rs-b}
-  \end{subfigure}
-  \caption{YCSB performance of \OurImplementation{} and Rocksteady}
-  \label{fig:sota}
-\end{figure}
 
 \begin{figure*}[!t]
   \centering
@@ -219,10 +227,8 @@ with 10\% throughput and 12\% average latency overhead.}
 \label{sec:eval-rocksteady}
 
 We compare \OurImplementation{} against the SOTA system Rocksteady~\cite{rocksteady}. 
-\textcolor{red}{
 As in \OurImplementation{}, the replication factor is set to 3, and the initial cluster contains 3 nodes and scales out to 6.
-A migration is triggered at second 20 for xx of data.
-}
+A migration is triggered at second 20 for the same amount of data (65GB).
 
 Since Rocksteady~\cite{rocksteady} is built on RAMCloud~\cite{ramcloud} 
 and differs as a system from \OurImplementation{}, which uses Redis~\cite{redis}, 
@@ -256,15 +262,6 @@ During the migration, the throughput drops to 137.6Kops/s (69.5\%), the latency 
 In both cases, \OurImplementation{} has no impact throughout the migration and finishes the migration 11$\times$ faster than Rocksteady.
 
 
-
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics{experiments/replica_count/figures/replicas_3v5.pdf}
-  \caption{3 replicas vs 5 replicas.}
-  \label{fig:replicas}
-\end{figure*}
-
 \subsection{Migration under crash failures}
 \label{sec:eval-crashes}
 
@@ -283,31 +280,8 @@ A migration with a crash takes 9s to 10s, compared to the failure-free case.
 There is 1-2 seconds unavailability to the clients since there is no leader to server data,
 or leader election and recovery takes place. 
 A dominant time of this duration is the time of raft to detect a leader crash, and re-election, 
-it is not a mechanism of \OurImplementation{} as we will see from Fig \textcolor{red}{xx}.
+it is not a mechanism of \OurImplementation{} as we will see from Fig.~\ref{fig:crashes}.
 After a crash the migraton continues finishes, and throughput increases, and latency decreases.
-
-
-% The throughput falls to nearly zero in every scenario, but the cluster as a whole does not
-% become unavailable.
-
-% Only the slots of the crashed leader are, and the YCSB threads that ask for keys in these
-% slots block until the new leader serves them (each thread waits for its reply, so most threads
-% end up waiting on these slots).
-% The median key outside the crashed shard group is served again within 0.28s, and the slowest
-% one within 2.37s.
-% The mean read spikes to 50ms at worst and the mean write to 43ms, and both recover to below
-% 5ms.
-
-
-% The lower bound of this overhead is the failure detection.
-% RedisRaft runs with its default timeouts, i.e., a heartbeat every 200ms and an election
-% timeout of 1s that each replica randomizes between 1s and 2s.
-% In our runs a new leader starts serving 1.07s to 1.74s after the kill, and almost all of
-% this time goes to detecting the failure and not to the election itself.
-% The repair comes on top of this and costs 0.6s to 1.7s.
-% On average over the six scenarios, detection and election take 1.44s and the repair 1.02s,
-% i.e., 58\% of the 2.46s of a recovery is spent in Raft.
-% A lower election timeout would reduce this part.
 
 \paragraph{Breakdown}
 \label{sec:eval-phases}
@@ -322,72 +296,70 @@ The recipient shard group has no leader for 1.51s, of which 1.50s are failure de
 $C_2$ is durable on the new majority 2.38s after the crash, and the migration proceeds to the rest of the chunks.
 
 \paragraph{S2, donor leader}
-The crash cuts $C_1$ in transit (Fig.~\ref{fig:crashes}b).
-The new donor leader reads its log, learns from the \texttt{QUERY\_STATE} reply that $C_1$
-never arrived, and sends it again.
-Keys that the migration had already handed over are unavailable for 0.24s, while keys still on
-the donor wait for the election and are unavailable for 1.41s.
+The crash affects $C_1$ while in transit (Fig.~\ref{fig:crashes}b).
+The new donor leader reads its log, learns from the \texttt{QUERY\_STATE} reply that $C_1$ never reached recipient leader,
+and sends it again. Donor shard group is unavailable for 1.41s.
 
 \paragraph{S3, both leaders}
-Killing both leaders cuts $C_1$ on both sides at once (Fig.~\ref{fig:crashes}c).
-The two elections run at almost the same time.
-The donor then resends $C_1$, which is durable 2.80s after the kill (Table~\ref{tab:scenarios}),
-and the rest of the migration moves forward at the original period.
+In this scenario donor leader and recipient leader are crashed at the same time (Fig.~\ref{fig:crashes}c).
+$C_1$ is affected. The unavailability have almost the same duration on both sides (1.6s for the donor leader, 1.4s for the recipient leader).
+The donor detects through \texttt{QUERY\_STATE} that $C_1$ never reached recipient leader and resends it, 
+which becomes durable 2.80s after the crash (Table~\ref{tab:scenarios}).
+The rest of the migration moves forward and completes.
 
 \paragraph{S4, data only on the leader}
-The original leader receives $C_1$, but we stop the chain replication and the index update at
-the recipient leader.
-As a result, no follower holds $C_1$ when the recipient leader crashes
+The initial recipient leader receives $C_1$, but we stop the chain replication and the index update.
+As a result, no follower in the recipient shard group holds $C_1$ when the recipient leader crashes
 (Fig.~\ref{fig:crashes}d).
-Once a new recipient leader is elected, the donor finds that $C_1$ never finished and
-retransmits it, and $C_1$ is durable 1.85s after the crash.
-The replicas kept forwarding $C_2$ while the leader was down.
-With the recipient shard group down to two nodes, both nodes form the majority and there is no
-async replication.
+A new recipient leader is elected, the donor finds that $C_1$ never finished (through \texttt{QUERY\_STATE}) and
+retransmits it. $C_1$ is durable 1.85s after the crash.
+$C_2$ hapenned to finish the inde update and the chain replicationr, 
+but it did not finish the chain replication forward to the last follower.
+Upon new recipient leader election we see that $C_2$ continues down the chain.
+% With the recipient shard group down to two nodes, both nodes form the majority and there is no
+% async replication.
 
 \paragraph{S5, after \texttt{TRANSFER\_DURABLE}}
 The crash lands after \texttt{TRANSFER\_DURABLE($C_2$)} is committed and cuts $C_3$ while it
 is still being copied (Fig.~\ref{fig:crashes}e).
 $C_1$ and $C_2$ are already held by a majority, and the elected leader is part of it.
-Recovery moves no data for them.
-The donor only resends $C_3$, which is durable 2.37s after the crash.
+As a result no data is being moved from the donor leader to the recipient leader for $C_1$, $C_2$.
+The donor detects that $C_3$ never reached recipient leader, and resends $C_3$, 
+which is durable 2.37s after the crash.
 
 \paragraph{S6, data on the leader and F1}
-The crash lands when $C_2$ has reached the leader and F1 but not F2
-(Fig.~\ref{fig:crashes}f).
-The forwarding of $C_1$ to F2 is still owed as well.
-F1 wins the election and already has $C_2$ in its buffers, and the donor does not resend it.
-The donor sends $C_3$ next, and $C_3$ is durable 3.35s after the crash.
-Its chain replication overlaps the forwarding of $C_2$ on the one follower the shard group
-has left.
-Both stretch to about 0.8s instead of 0.51s, and the index update of $C_3$, which waits for F1
-to hold each block, takes 0.76s.
+The recipient leader has crashed while $C_2$ has reached the recipient leader and F1, 
+but not F2 (Fig.~\ref{fig:crashes}f).
+F1 happens to win the leader election and allready has $C_2$ which already forwards to the chain.
+The donor leader then continues the migration as expected with $C_3$ and $C_4$.
+$C_3$ takes 0.8s compared to the other chunks, because it overlaps with $C_2$ transfer, which both transfer from the same chain link at the same time.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics{experiments/replica_count/figures/replicas_3v5.pdf}
+  \caption{3 replicas vs 5 replicas.}
+  \label{fig:replicas}
+\end{figure*}
 
 \paragraph{Across the crashes}
-What a crash costs is mostly the wait for the new leader.
-Rebuilding the chain is a small part of the repair (0.12s in S1), and indexing a chunk takes
-0.51s except for $C_3$ in S6.
+During a crash the most dominant overhead is the leader election of Raft, and not \OurImplementation{}.
+Rebuilding the chain takes 0.13s, and index update takes 0.51s (except ( $C_3$ in s6)).
+
 After the recipient leader has crashed, the two remaining nodes are the majority and the
-chunks that follow get no async replication.
-The only async replication after the crash is forwarding that was already owed, $C_2$ in S4
-and S5 and both $C_1$ and $C_2$ in S6.
+chunks that follow get no async replication (Fig.~\ref{fig:crashes}a, c-f).
 
 \subsection{The cost of a wider recipient shard group}
 \label{sec:eval-replicas}
 
-\texttt{TRANSFER\_DURABLE($C_i$)} commits when a majority of the shard group holds the data,
-and a wider shard group has a longer path to that majority.
-Fig.~\ref{fig:replicas} shows the four chunks of one pair in the same no-fault migration,
-with 3 replicas at the recipient (Fig.~\ref{fig:replicas}a) and with 5
-(Fig.~\ref{fig:replicas}b).
-
-The donor transfer and the index update of a chunk have the same duration (0.50s and 0.51s).
-What differs is the chain replication.
-Three replicas have a majority of two, the leader and F1.
-A chunk is durable after the one hop leader$\rightarrow$F1, and this hop takes 0.51s.
+Fig.~\ref{fig:replicas} shows a transfer from a donor-recipient pair, 
+with 3 replicas at the recipient (Fig.~\ref{fig:replicas}a) and with 5 (Fig.~\ref{fig:replicas}b).
+In both cases, the donor transfer and the index update of a chunk have the same duration (0.5s).
+What differs is the chain replication. Three replicas have a majority of two (the leader and F1).
+With 3 replicas, a chunk is durable after the one hop (leader$\rightarrow$F1), and this hop takes 0.51s.
 With five replicas one more hop is needed to reach a majority (F1$\rightarrow$F2), and the
-two hops together take 1.07s to 1.26s.
-The last chunk, $C_4$, is durable at 2.22s with three replicas and at 2.99s with five.
+two chain replication transfers together take 1.07s to 1.26s.
+
+With three replicas, $C_4$  is durable at 2.22s compared to five replicas which is 2.99s.
 The async chain replication brings the data to the replicas outside the majority.
 It is not on the critical path in either run.
 It also has more hops to do with five replicas.
