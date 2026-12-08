@@ -29,15 +29,6 @@ We use the following YCSB workloads:
   \item YCSB-B (95\% reads, 5\% writes)
 \end{itemize}
 
-We run every experiment five times and report the median.
-We try to answer the following questions:
-\begin{itemize}
-  \item RQ1: What a migration costs to the clients when no node fails
-  \item RQ2: What replication costs in steady state, by running the same migration with and without replication
-  \item RQ3: How \OurImplementation{} compares with the state of the art
-  \item RQ4: Whether a migration still completes when a node crashes, and what is the recovery overhead
-  \item RQ5: What is the cost of a bigger shard group of 5 replicas
-\end{itemize}
 
 We run two YCSB clients on two of the CloudLab nodes, with 36 threads each, for the whole migration. We measure the throughput and the latencies (avg and tail 99.9th).
 
@@ -52,6 +43,18 @@ This time is until recipient leader has commited \texttt{TRANSFER\_DURABLE($C_i$
 \emph{Async chain replication} is the chain replication $C_i$ to the replicas outside the majority (Sec.~\ref{sec:status-report}).
 It runs after $C_i$ is durable and is not on the critical path of the migration.
 
+
+We try to answer the following questions:
+\begin{itemize}
+  \item RQ1: What a migration costs to the clients when no node fails
+  \item RQ2: What replication costs in steady state, by running the same migration with and without replication
+  \item RQ3: How \OurImplementation{} compares with the state of the art
+  \item RQ4: Whether a migration still completes when a node crashes, and what is the recovery overhead
+  \item RQ5: What is the cost of a bigger shard group of 5 replicas
+\end{itemize}
+
+We run every experiment five times and report the median.
+\textcolor{red}{what metrics do we use}
 
 \subsection{Migration with no faults}
 \label{sec:eval-healthy}
@@ -223,6 +226,13 @@ with 10\% throughput and 12\% average latency overhead.
   \label{fig:crashes}
 \end{figure*}
 
+\begin{figure*}[t]
+  \centering
+  \includegraphics{experiments/replica_count/figures/replicas_3v5.pdf}
+  \caption{3 replicas vs 5 replicas.}
+  \label{fig:replicas}
+\end{figure*}
+
 \subsection{Comparison with the state of the art}
 \label{sec:eval-rocksteady}
 
@@ -333,13 +343,6 @@ but not F2 (Fig.~\ref{fig:crashes}f).
 F1 happens to win the leader election and allready has $C_2$ which already forwards to the chain.
 The donor leader then continues the migration as expected with $C_3$ and $C_4$.
 $C_3$ takes 0.8s compared to the other chunks, because it overlaps with $C_2$ transfer, which both transfer from the same chain link at the same time.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics{experiments/replica_count/figures/replicas_3v5.pdf}
-  \caption{3 replicas vs 5 replicas.}
-  \label{fig:replicas}
-\end{figure*}
 
 \paragraph{Across the crashes}
 During a crash the most dominant overhead is the leader election of Raft, and not \OurImplementation{}.

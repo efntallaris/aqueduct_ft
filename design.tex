@@ -33,19 +33,19 @@ $C_1, \dots, C_k$, the $k$ of Eq.~\eqref{eq:chain}, one after the other, to the 
   \centering
   \scriptsize
   \renewcommand{\arraystretch}{1.05}
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}cl@{}}
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{0.52\columnwidth}@{}}
     \toprule
-    \multicolumn{1}{c}{\textbf{Entry}} & \textbf{Log} & \multicolumn{1}{c}{\textbf{Use}} \\
+    \textbf{Entry} & \textbf{Log} & \textbf{Use} \\
     \midrule
-    \texttt{TXN\_MIGRATION\_START} & donor     & a new leader knows the chunks to move \\
-    \texttt{START($C_i$)}         & donor     & a new leader knows to resume $C_i$ \\
-    \texttt{TXN\_START($C_i$)}    & recipient & writes for $C_i$ move to the recipient \\
-    \texttt{TRANSFER\_DURABLE($C_i$)} & recipient & clients can stop double reads \\
-    \texttt{DONE($C_i$)}          & donor     & recovery skips $C_i$ \\
+    \texttt{TXN\_MIGRATION\_START} & donor     & a new leader knows that a migration is active \\ \addlinespace[3pt]
+    \texttt{START($C_i$)}         & donor     & a new leader knows that $C_i$ was migrating and has to resume upon crash\\ \addlinespace[3pt]
+    \texttt{TXN\_START($C_i$)}    & recipient & the recipient knows about $C_i$ and keeps tombstones \\ \addlinespace[3pt]
+    \texttt{TRANSFER\_DURABLE($C_i$)} & recipient & $C_i$ is durable on the recipient side \\ \addlinespace[3pt]
+    \texttt{DONE($C_i$)}          & donor     & recovery skips $C_i$ \\ \addlinespace[3pt]
     \texttt{TXN\_MIGRATION\_DONE} & donor     & recovery finds no migration in flight \\
     \bottomrule
-  \end{tabular*}
+  \end{tabular}
   \caption{Migration states (recovery points).}
   \label{tab:log-entries}
 \end{table}
